@@ -20,6 +20,7 @@ import { ChatUnreadStore } from "./chat/chat-unread-store";
 import { clearChatSenderProfiles } from "./chat/chat-sender-profiles";
 import { closeChatNotifications } from "./notifications";
 import { trimTrailingSlashes } from "../../shared/trim-trailing-slashes.js";
+import { handleLocalCloudSaveRequest } from "./cloud-save/local-cloud-save";
 import {
   sanitizeNetworkLogPayload,
   summarizeNetworkLogPayload,
@@ -719,6 +720,13 @@ export class HydraApi {
     params?: any,
     options?: HydraApiOptions
   ) {
+    const local = await handleLocalCloudSaveRequest({
+      method: "get",
+      url,
+      params,
+    });
+    if (local) return local.value as T;
+
     const generation = await this.validateOptions(options);
     const config = this.requestConfig(options, generation);
     return this.instance
@@ -771,6 +779,13 @@ export class HydraApi {
     data?: any,
     options?: HydraApiOptions
   ) {
+    const local = await handleLocalCloudSaveRequest({
+      method: "post",
+      url,
+      data,
+    });
+    if (local) return local.value as T;
+
     const generation = await this.validateOptions(options);
     return this.instance
       .post<T>(url, data, this.requestConfig(options, generation))
@@ -827,6 +842,12 @@ export class HydraApi {
   }
 
   static async delete<T = any>(url: string, options?: HydraApiOptions) {
+    const local = await handleLocalCloudSaveRequest({
+      method: "delete",
+      url,
+    });
+    if (local) return local.value as T;
+
     const generation = await this.validateOptions(options);
     return this.instance
       .delete<T>(url, this.requestConfig(options, generation))

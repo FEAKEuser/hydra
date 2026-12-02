@@ -48,14 +48,15 @@ describe("Big Picture cloud save V2 tab visibility", () => {
       shouldShowCloudSaveV2Tab("launchbox", true, true, "Atari 2600"),
       false
     );
-    assert.equal(shouldShowCloudSaveV2Tab("custom", true, true), false);
+    assert.equal(shouldShowCloudSaveV2Tab("custom", true, true), true);
   });
 });
 
 describe("Big Picture legacy cloud save tab visibility", () => {
-  it("hides the legacy tab for Steam regardless of subscription", () => {
+  it("hides the legacy tab when V2 is available", () => {
     assert.equal(shouldShowLegacyCloudSaveTab("steam", true, true), false);
     assert.equal(shouldShowLegacyCloudSaveTab("steam", true, false), false);
+    assert.equal(shouldShowLegacyCloudSaveTab("custom", true, true), false);
   });
 
   it("keeps the legacy tab for subscribed Launchbox users", () => {
@@ -96,8 +97,9 @@ describe("Big Picture legacy cloud save tab visibility", () => {
     );
   });
 
-  it("preserves the current custom-game behavior", () => {
-    assert.equal(shouldShowLegacyCloudSaveTab("custom", true, true), true);
+  it("uses V2 instead of the legacy tab for custom games", () => {
+    assert.equal(shouldShowLegacyCloudSaveTab("custom", true, true), false);
+    assert.equal(shouldShowCloudSaveV2Tab("custom", true, true), true);
   });
 
   it("keeps the tab hidden without an account or subscription", () => {
