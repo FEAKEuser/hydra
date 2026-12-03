@@ -8,6 +8,7 @@ import {
   PinSlashIcon,
   PlayIcon,
   PlusCircleIcon,
+  VersionsIcon,
 } from "@primer/octicons-react";
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
 import type { LibraryGame } from "@types";
@@ -39,6 +40,7 @@ import {
 } from "@renderer/helpers";
 import { DiscSelectionModal } from "../modals/disc-selection-modal";
 import { EpicCloudSaveConflictModal } from "../modals/epic-cloud-save-conflict-modal";
+import { CustomGameReleasesModal } from "../modals/custom-game-releases-modal";
 
 import "./hero-panel-actions.scss";
 import { useEffect } from "react";
@@ -102,6 +104,7 @@ export function HeroPanelActions() {
   const location = useLocation();
 
   const [showDiscSelectionModal, setShowDiscSelectionModal] = useState(false);
+  const [showReleasesModal, setShowReleasesModal] = useState(false);
 
   useEffect(() => {
     const state = (location.state as Record<string, unknown> | null) ?? {};
@@ -805,6 +808,19 @@ export function HeroPanelActions() {
           </Button>
         )}
 
+        {game.shop === "custom" && (
+          <Button
+            onClick={() => setShowReleasesModal(true)}
+            theme="outline"
+            disabled={deleting}
+            className="hero-panel-actions__action"
+            title={t("releases")}
+          >
+            <VersionsIcon />
+            {t("releases")}
+          </Button>
+        )}
+
         <Button
           onClick={() => {
             setGameOptionsInitialCategory("general");
@@ -817,6 +833,15 @@ export function HeroPanelActions() {
           <GearIcon />
           {t("options")}
         </Button>
+
+        {game.shop === "custom" && (
+          <CustomGameReleasesModal
+            visible={showReleasesModal}
+            shop={game.shop}
+            objectId={game.objectId}
+            onClose={() => setShowReleasesModal(false)}
+          />
+        )}
 
         {game.shop === "launchbox" && (
           <DiscSelectionModal

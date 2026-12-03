@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import type {
   SystemPowerAction,
   GameShop,
+  GameReleasesPayload,
   DownloadProgress,
   UserPreferences,
   ScreenshotInputStatus,
@@ -1366,6 +1367,19 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("hasSourceArchive", shop, objectId),
   getGameByObjectId: (shop: GameShop, objectId: string) =>
     ipcRenderer.invoke("getGameByObjectId", shop, objectId),
+  getGameReleases: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "getGameReleases",
+      shop,
+      objectId
+    ) as Promise<GameReleasesPayload>,
+  selectGameRelease: (shop: GameShop, objectId: string, releaseId: string) =>
+    ipcRenderer.invoke(
+      "selectGameRelease",
+      shop,
+      objectId,
+      releaseId
+    ) as Promise<string>,
   getGameReviewPlaytime: (shop: GameShop, objectId: string) =>
     ipcRenderer.invoke("getGameReviewPlaytime", shop, objectId),
   resetGameAchievements: (shop: GameShop, objectId: string) =>

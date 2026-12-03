@@ -3,6 +3,8 @@ import type { GameShop } from "@types";
 export const levelKeys = {
   games: "games",
   game: (shop: GameShop, objectId: string) => `${shop}:${objectId}`,
+  gameReleases: "gameReleases",
+  gameReleaseSelections: "gameReleaseSelections",
   user: "user",
   auth: "auth",
   themes: "themes",
