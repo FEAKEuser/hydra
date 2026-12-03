@@ -50,11 +50,18 @@ export const startGameArchiveDownload = async (
     existing?.downloadPath ??
     preferences?.downloadsPath ??
     defaultDownloadsPath;
+  const title = game?.title ?? release.title;
+  const folderName =
+    `${title} [${objectId.slice(0, 8)}]`
+      .replace(/[<>:"/\\|?*]/g, "_")
+      .replace(/\.+$/, "")
+      .trim()
+      .slice(0, 120) || `Game [${objectId.slice(0, 8)}]`;
 
   await DownloadManager.cancelDownload(gameKey).catch(() => undefined);
   await prepareGameEntry({
     gameKey,
-    title: game?.title ?? release.title,
+    title,
     objectId,
     shop,
   });
@@ -68,7 +75,7 @@ export const startGameArchiveDownload = async (
     downloadPath,
     downloader: Downloader.GameArchive,
     uri: release.url,
-    folderName: null,
+    folderName,
     shouldSeed: false,
     timestamp: Date.now(),
     queued: false,

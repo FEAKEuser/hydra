@@ -1666,7 +1666,9 @@ export class DownloadManager {
     WindowManager.sendToAppWindows("on-seeding-status", seedStatus);
   }
 
-  private static async cancelArchiveRequest(downloadKey: string) {
+  private static async cancelArchiveRequest(
+    downloadKey: string
+  ): Promise<boolean> {
     const download = await downloadsSublevel.get(downloadKey);
     const requestId = download?.gameArchive?.requestId;
     if (
@@ -1675,8 +1677,9 @@ export class DownloadManager {
       download.status !== "complete" &&
       download.status !== "removed"
     ) {
-      await cancelGameArchiveDownload(requestId);
+      return cancelGameArchiveDownload(requestId);
     }
+    return true;
   }
 
   static async pauseDownload(downloadKey = this.downloadingGameId) {
@@ -1696,17 +1699,19 @@ export class DownloadManager {
       this.isPreparingDownload = false;
     } else if (isCurrent() && this.usingGameArchiveDownloader) {
       if (downloadKey) {
-        await this.cancelArchiveRequest(downloadKey);
+        const cancelled = await this.cancelArchiveRequest(downloadKey);
         const download = await downloadsSublevel.get(downloadKey);
         if (download?.gameArchive) {
           await downloadsSublevel.put(downloadKey, {
             ...download,
-            gameArchive: {
-              ...download.gameArchive,
-              jobId: undefined,
-              requestId: undefined,
-              state: "paused",
-            },
+            gameArchive: cancelled
+              ? {
+                  ...download.gameArchive,
+                  jobId: undefined,
+                  requestId: undefined,
+                  state: "paused",
+                }
+              : { ...download.gameArchive, state: "paused" },
           });
         }
         this.archiveStatusCache.delete(downloadKey);
@@ -3759,16 +3764,31 @@ export class DownloadManager {
           throw new Error("Game Archive download metadata is missing");
         }
         if (!download.gameArchive.jobId) {
+          const outputDir = download.folderName
+            ? path.join(download.downloadPath, download.folderName)
+            : download.downloadPath;
           const result = await enqueueGameRelease(
             download.shop,
             download.objectId,
             download.gameArchive.releaseId,
-            download.downloadPath
+            outputDir
           );
           if (!result.ok || !result.jobId) {
             throw new Error(
               result.error ?? "Could not queue the Game Archive download"
             );
+          }
+          if (
+            this.startGeneration !== myGeneration ||
+            this.downloadingGameId !== downloadId ||
+            signal.aborted
+          ) {
+            if (result.requestId) {
+              await cancelGameArchiveDownload(result.requestId).catch(
+                () => undefined
+              );
+            }
+            return;
           }
           const archive = {
             ...download.gameArchive,
@@ -3785,9 +3805,14 @@ export class DownloadManager {
         this.archiveStatusCache.delete(downloadId);
         return;
       } catch (error) {
-        this.downloadingGameId = null;
-        this.usingGameArchiveDownloader = false;
-        this.archiveStatusCache.delete(downloadId);
+        if (
+          this.startGeneration === myGeneration &&
+          this.downloadingGameId === downloadId
+        ) {
+          this.downloadingGameId = null;
+          this.usingGameArchiveDownloader = false;
+          this.archiveStatusCache.delete(downloadId);
+        }
         throw error;
       }
     }
