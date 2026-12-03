@@ -66,6 +66,7 @@ const normalizeRelease = (release) => {
 
   return {
     id,
+    gameId: String(pick(release, "gameId", "game_id") ?? "") || undefined,
     title,
     version: String(pick(release, "version") ?? ""),
     versionKey: String(

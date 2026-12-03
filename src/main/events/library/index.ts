@@ -26,6 +26,8 @@ import "./get-game-releases";
 import "./get-game-review-playtime";
 import "./select-game-release";
 import "./sync-game-archive-releases";
+import "./download-game-release";
+import "./set-game-release-executable";
 import "./has-game-installer";
 import "./has-download-folder";
 import "./has-source-archive";

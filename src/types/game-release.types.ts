@@ -17,6 +17,8 @@ export type GameReleaseStatus =
 
 export interface GameRelease {
   id: string;
+  /** The Game Archive API game id; absent on manually imported releases. */
+  gameId?: string;
   title: string;
   version: string;
   versionKey: string;
@@ -39,6 +41,13 @@ export interface GameRelease {
 export interface GameReleasesPayload {
   releases: GameRelease[];
   selectedReleaseId: string | null;
+  executablePaths: Record<string, string>;
+}
+
+export interface GameReleaseDownloadResult {
+  ok: boolean;
+  jobId?: number;
+  error?: string;
 }
 
 export interface GameArchiveSyncResult {

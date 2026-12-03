@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatBytes } from "@shared";
 import type { GameRelease, GameShop } from "@types";
 
 import { Button, Modal } from "@renderer/components";
+import { gameDetailsContext } from "@renderer/context";
 
 import "./custom-game-releases-modal.scss";
 
@@ -57,6 +65,7 @@ export function CustomGameReleasesModal({
   onClose,
 }: Readonly<CustomGameReleasesModalProps>) {
   const { t } = useTranslation("game_details");
+  const { selectGameExecutable, updateGame } = useContext(gameDetailsContext);
   const [releases, setReleases] = useState<GameRelease[]>([]);
   const [selectedReleaseId, setSelectedReleaseId] = useState<string | null>(
     null
@@ -71,6 +80,14 @@ export function CustomGameReleasesModal({
   const [syncError, setSyncError] = useState<"disabled" | "failed" | null>(
     null
   );
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [isSettingExecutable, setIsSettingExecutable] = useState(false);
+  const [executableError, setExecutableError] = useState(false);
+  const [downloadResult, setDownloadResult] = useState<{
+    ok: boolean;
+    error?: string;
+    jobId?: number;
+  } | null>(null);
   const requestIdRef = useRef(0);
 
   const loadReleases = useCallback(async () => {
@@ -82,6 +99,11 @@ export function CustomGameReleasesModal({
       if (requestIdRef.current !== requestId) return;
       setReleases(payload.releases);
       setSelectedReleaseId(payload.selectedReleaseId);
+      window.dispatchEvent(
+        new CustomEvent("hydra:game-release-selected", {
+          detail: { shop, objectId, releaseId: payload.selectedReleaseId },
+        })
+      );
     } catch {
       if (requestIdRef.current === requestId) setError(true);
     } finally {
@@ -97,6 +119,55 @@ export function CustomGameReleasesModal({
       requestIdRef.current += 1;
     };
   }, [visible, loadReleases]);
+
+  const setSelectedReleaseExecutable = async () => {
+    if (!selectedReleaseId) return;
+    setIsSettingExecutable(true);
+    setExecutableError(false);
+    try {
+      const executablePath = await selectGameExecutable();
+      if (!executablePath) return;
+      await window.electron.setGameReleaseExecutable(
+        shop,
+        objectId,
+        selectedReleaseId,
+        executablePath
+      );
+      await window.electron.updateExecutablePath(
+        shop,
+        objectId,
+        executablePath
+      );
+      await updateGame();
+      window.dispatchEvent(
+        new CustomEvent("hydra:game-release-selected", {
+          detail: { shop, objectId, releaseId: selectedReleaseId },
+        })
+      );
+    } catch {
+      setExecutableError(true);
+    } finally {
+      setIsSettingExecutable(false);
+    }
+  };
+
+  const downloadSelectedRelease = async () => {
+    if (!selectedReleaseId) return;
+    setIsDownloading(true);
+    setDownloadResult(null);
+    try {
+      const result = await window.electron.downloadGameRelease(
+        shop,
+        objectId,
+        selectedReleaseId
+      );
+      setDownloadResult(result);
+    } catch {
+      setDownloadResult({ ok: false, error: "failed" });
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   const syncReleases = async () => {
     setIsSyncing(true);
@@ -136,6 +207,8 @@ export function CustomGameReleasesModal({
   const selectRelease = async (release: GameRelease) => {
     setSelectingReleaseId(release.id);
     setSelectionError(false);
+    setDownloadResult(null);
+    setExecutableError(false);
     try {
       await window.electron.selectGameRelease(shop, objectId, release.id);
       setSelectedReleaseId(release.id);
@@ -159,6 +232,28 @@ export function CustomGameReleasesModal({
         <Button
           type="button"
           theme="outline"
+          disabled={
+            !selectedReleaseId || isDownloading || isSyncing || isLoading
+          }
+          onClick={() => void downloadSelectedRelease()}
+        >
+          {isDownloading ? t("release_downloading") : t("release_download")}
+        </Button>
+        <Button
+          type="button"
+          theme="outline"
+          disabled={
+            !selectedReleaseId || isSettingExecutable || isSyncing || isLoading
+          }
+          onClick={() => void setSelectedReleaseExecutable()}
+        >
+          {isSettingExecutable
+            ? t("release_setting_executable")
+            : t("release_set_executable")}
+        </Button>
+        <Button
+          type="button"
+          theme="outline"
           disabled={isSyncing || isLoading}
           onClick={() => void syncReleases()}
         >
@@ -168,6 +263,31 @@ export function CustomGameReleasesModal({
       {syncError && (
         <p className="custom-game-releases__message">
           {t(`releases_sync_${syncError}`)}
+        </p>
+      )}
+      {executableError && (
+        <p className="custom-game-releases__message">
+          {t("release_set_executable_failed")}
+        </p>
+      )}
+      {downloadResult && (
+        <p className="custom-game-releases__message">
+          {downloadResult.ok
+            ? t("release_download_queued", { jobId: downloadResult.jobId })
+            : t(
+                `release_download_${
+                  downloadResult.error === "not_configured"
+                    ? "not_configured"
+                    : downloadResult.error === "already_queued"
+                      ? "already_queued"
+                      : downloadResult.error === "queue_unavailable"
+                        ? "queue_unavailable"
+                        : downloadResult.error === "unknown_release" ||
+                            downloadResult.error === "missing_archive_game"
+                          ? "missing_identity"
+                          : "failed"
+                }`
+              )}
         </p>
       )}
       {isLoading && (

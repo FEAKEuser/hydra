@@ -4,11 +4,13 @@ import type {
   GameReleaseEdition,
   GameReleaseStatus,
   GameReleasesPayload,
+  GameReleaseDownloadResult,
   GameShop,
   GameArchiveSyncResult,
 } from "@types";
 
 import {
+  gameReleaseExecutablesSublevel,
   gameReleaseSelectionsSublevel,
   gameReleasesSublevel,
   gamesSublevel,
@@ -55,6 +57,7 @@ interface GameArchiveListItem {
 
 interface GameArchiveRelease {
   id: string;
+  game_id: string;
   title: string;
   source: string;
   url: string;
@@ -112,22 +115,42 @@ const getConfig = (): GameArchiveConfig | null => {
   };
 };
 
-const fetchJson = async <T>(config: GameArchiveConfig, path: string) => {
+const fetchJson = async <T>(
+  config: GameArchiveConfig,
+  path: string,
+  init?: RequestInit
+) => {
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", "application/json");
+  if (config.token) headers.set("Authorization", `Bearer ${config.token}`);
+  if (init?.body) headers.set("Content-Type", "application/json");
+
   const response = await fetch(new URL(path, config.baseUrl), {
-    headers: {
-      Accept: "application/json",
-      ...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
-    },
+    ...init,
+    headers,
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
-    throw new Error(`Game Archive API returned ${response.status}`);
+    let detail = "";
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      detail =
+        typeof body.detail === "string"
+          ? body.detail
+          : body.detail
+            ? JSON.stringify(body.detail)
+            : "";
+    } catch {
+      // The status code is still useful when the API does not return JSON.
+    }
+    throw new Error(detail || `Game Archive API returned ${response.status}`);
   }
   return (await response.json()) as T;
 };
 
 const toRelease = (release: GameArchiveRelease): GameRelease => ({
   id: release.id,
+  gameId: release.game_id,
   title: release.title,
   version: release.version,
   versionKey: release.version_key,
@@ -272,17 +295,98 @@ export const syncGameArchiveReleases =
     };
   };
 
+export const downloadGameRelease = async (
+  shop: GameShop,
+  objectId: string,
+  releaseId: string
+): Promise<GameReleaseDownloadResult> => {
+  const config = getConfig();
+  if (!config) return { ok: false, error: "not_configured" };
+
+  const key = levelKeys.game(shop, objectId);
+  const [releases, game] = await Promise.all([
+    gameReleasesSublevel.get(key).catch(() => undefined),
+    gamesSublevel.get(key).catch(() => undefined),
+  ]);
+  const release = releases?.find((item) => item.id === releaseId);
+  if (!release) return { ok: false, error: "unknown_release" };
+
+  let archiveGameId = release.gameId?.trim() ?? "";
+  if (!archiveGameId) {
+    const query = encodeURIComponent(game?.title ?? release.title);
+    const result = await fetchJson<{ games: GameArchiveListItem[] }>(
+      config,
+      `api/games?q=${query}&limit=60`
+    );
+    archiveGameId =
+      findArchiveGame(result.games ?? [], game?.title ?? release.title)?.id ??
+      "";
+  }
+  if (!archiveGameId) return { ok: false, error: "missing_archive_game" };
+
+  try {
+    const result = await fetchJson<{ job_id: number }>(
+      config,
+      `api/games/${encodeURIComponent(archiveGameId)}/enqueue`,
+      {
+        method: "POST",
+        body: JSON.stringify({ release_id: release.id }),
+      }
+    );
+    logger.info("Queued Game Archive release for download", {
+      releaseId: release.id,
+      jobId: result.job_id,
+    });
+    return { ok: true, jobId: result.job_id };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "download failed";
+    if (message.includes("already has an active download request")) {
+      return { ok: false, error: "already_queued" };
+    }
+    if (message.includes("not available") || message.includes("503")) {
+      return { ok: false, error: "queue_unavailable" };
+    }
+    logger.warn("Game Archive release download failed", {
+      releaseId: release.id,
+      error,
+    });
+    return { ok: false, error: "failed" };
+  }
+};
+
+export const setGameReleaseExecutable = async (
+  shop: GameShop,
+  objectId: string,
+  releaseId: string,
+  executablePath: string
+): Promise<Record<string, string>> => {
+  const key = levelKeys.game(shop, objectId);
+  const releases = await gameReleasesSublevel.get(key).catch(() => undefined);
+  if (!releases?.some((release) => release.id === releaseId)) {
+    throw new Error("Unknown game release");
+  }
+
+  const current = await gameReleaseExecutablesSublevel
+    .get(key)
+    .catch(() => undefined);
+  const next = { ...(current ?? {}), [releaseId]: executablePath };
+  await gameReleaseExecutablesSublevel.put(key, next);
+  return next;
+};
+
 export const getGameArchiveReleases = async (
   shop: GameShop,
   objectId: string
 ): Promise<GameReleasesPayload> => {
   const key = levelKeys.game(shop, objectId);
-  const [releases, selectedReleaseId] = await Promise.all([
+  const [releases, selectedReleaseId, executablePaths] = await Promise.all([
     gameReleasesSublevel.get(key).catch(() => undefined),
     gameReleaseSelectionsSublevel.get(key).catch(() => undefined),
+    gameReleaseExecutablesSublevel.get(key).catch(() => undefined),
   ]);
   return {
     releases: releases ?? [],
     selectedReleaseId: selectedReleaseId ?? null,
+    executablePaths: executablePaths ?? {},
   };
 };

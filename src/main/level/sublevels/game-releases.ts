@@ -12,3 +12,8 @@ export const gameReleaseSelectionsSublevel = db.sublevel<string, string>(
   levelKeys.gameReleaseSelections,
   { valueEncoding: "json" }
 );
+
+export const gameReleaseExecutablesSublevel = db.sublevel<
+  string,
+  Record<string, string>
+>(levelKeys.gameReleaseExecutables, { valueEncoding: "json" });

@@ -9,6 +9,7 @@ import type {
   GameShop,
   GameReleasesPayload,
   GameArchiveSyncResult,
+  GameReleaseDownloadResult,
   Steam250Game,
   DownloadProgress,
   SeedingStatus,
@@ -640,6 +641,17 @@ declare global {
       releaseId: string
     ) => Promise<string>;
     syncGameArchiveReleases: () => Promise<GameArchiveSyncResult>;
+    downloadGameRelease: (
+      shop: GameShop,
+      objectId: string,
+      releaseId: string
+    ) => Promise<GameReleaseDownloadResult>;
+    setGameReleaseExecutable: (
+      shop: GameShop,
+      objectId: string,
+      releaseId: string,
+      executablePath: string
+    ) => Promise<Record<string, string>>;
     getGameReviewPlaytime: (
       shop: GameShop,
       objectId: string

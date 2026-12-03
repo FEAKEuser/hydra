@@ -11,7 +11,7 @@ import {
   VersionsIcon,
 } from "@primer/octicons-react";
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
-import type { LibraryGame } from "@types";
+import type { GameRelease, LibraryGame } from "@types";
 import {
   canRetryEpicLaunchWithLocalSaves,
   getEpicLaunchError,
@@ -53,6 +53,22 @@ import {
   getEpicMemberDownload,
   getOfficialStoreMembers,
 } from "@shared";
+
+const getReleaseDownloadErrorKey = (error?: string) => {
+  switch (error) {
+    case "not_configured":
+      return "release_download_not_configured";
+    case "already_queued":
+      return "release_download_already_queued";
+    case "queue_unavailable":
+      return "release_download_queue_unavailable";
+    case "unknown_release":
+    case "missing_archive_game":
+      return "release_download_missing_identity";
+    default:
+      return "release_download_failed";
+  }
+};
 
 export function HeroPanelActions() {
   const [toggleLibraryGameDisabled, setToggleLibraryGameDisabled] =
@@ -105,6 +121,13 @@ export function HeroPanelActions() {
 
   const [showDiscSelectionModal, setShowDiscSelectionModal] = useState(false);
   const [showReleasesModal, setShowReleasesModal] = useState(false);
+  const [selectedRelease, setSelectedRelease] = useState<GameRelease | null>(
+    null
+  );
+  const [releaseExecutablePaths, setReleaseExecutablePaths] = useState<
+    Record<string, string>
+  >({});
+  const [isReleaseDownloading, setIsReleaseDownloading] = useState(false);
 
   useEffect(() => {
     const state = (location.state as Record<string, unknown> | null) ?? {};
@@ -153,6 +176,48 @@ export function HeroPanelActions() {
       stop?.();
     };
   }, [shop, objectId, invalidateLaunch]);
+
+  useEffect(() => {
+    if (game?.shop !== "custom" || !game.objectId) {
+      setSelectedRelease(null);
+      setReleaseExecutablePaths({});
+      return;
+    }
+
+    let cancelled = false;
+    const loadReleases = async () => {
+      const payload = await window.electron.getGameReleases(
+        game.shop,
+        game.objectId
+      );
+      if (cancelled) return;
+      setSelectedRelease(
+        payload.releases.find(
+          (release) => release.id === payload.selectedReleaseId
+        ) ?? null
+      );
+      setReleaseExecutablePaths(payload.executablePaths);
+    };
+    const onReleaseSelected = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ shop?: string; objectId?: string }>
+      ).detail;
+      if (detail?.shop !== game.shop || detail.objectId !== game.objectId) {
+        return;
+      }
+      void loadReleases();
+    };
+
+    void loadReleases().catch(() => undefined);
+    window.addEventListener("hydra:game-release-selected", onReleaseSelected);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(
+        "hydra:game-release-selected",
+        onReleaseSelected
+      );
+    };
+  }, [game?.shop, game?.objectId]);
 
   useEffect(() => {
     const onOpenDiscSelection = (event: Event) => {
@@ -355,6 +420,49 @@ export function HeroPanelActions() {
       return;
     }
 
+    if (game.shop === "custom" && selectedRelease) {
+      const releaseExecutablePath = releaseExecutablePaths[selectedRelease.id];
+      if (releaseExecutablePath) {
+        await launchMember({ ...game, executablePath: releaseExecutablePath });
+        return;
+      }
+
+      if (
+        game.executablePath &&
+        Object.keys(releaseExecutablePaths).length === 0
+      ) {
+        const paths = await window.electron.setGameReleaseExecutable(
+          game.shop,
+          game.objectId,
+          selectedRelease.id,
+          game.executablePath
+        );
+        setReleaseExecutablePaths(paths);
+        await updateGame();
+        await launchMember(game);
+        return;
+      }
+
+      const pickedExecutable = await selectGameExecutable();
+      if (pickedExecutable) {
+        const paths = await window.electron.setGameReleaseExecutable(
+          game.shop,
+          game.objectId,
+          selectedRelease.id,
+          pickedExecutable
+        );
+        setReleaseExecutablePaths(paths);
+        await window.electron.updateExecutablePath(
+          game.shop,
+          game.objectId,
+          pickedExecutable
+        );
+        await updateGame();
+        await launchMember({ ...game, executablePath: pickedExecutable });
+      }
+      return;
+    }
+
     if (game.executablePath) {
       await launchMember(game);
       return;
@@ -369,6 +477,38 @@ export function HeroPanelActions() {
         game.launchOptions
       );
   };
+  const downloadSelectedRelease = async () => {
+    if (!game || game.shop !== "custom") {
+      setShowRepacksModal(true);
+      return;
+    }
+    if (!selectedRelease) {
+      setShowReleasesModal(true);
+      return;
+    }
+
+    setIsReleaseDownloading(true);
+    try {
+      const result = await window.electron.downloadGameRelease(
+        game.shop,
+        game.objectId,
+        selectedRelease.id
+      );
+      if (result.ok) {
+        showSuccessToast(t("release_download_queued", { jobId: result.jobId }));
+      } else {
+        showErrorToast(
+          t("release_download_failed"),
+          t(getReleaseDownloadErrorKey(result.error))
+        );
+      }
+    } catch {
+      showErrorToast(t("release_download_failed"));
+    } finally {
+      setIsReleaseDownloading(false);
+    }
+  };
+
   const launchMember = async (
     member: LibraryGame,
     localOnce = false,
@@ -688,7 +828,12 @@ export function HeroPanelActions() {
       );
     }
 
-    if (game?.executablePath || isPlayableClassics) {
+    const hasReleaseExecutable =
+      game?.shop === "custom" && selectedRelease
+        ? !!releaseExecutablePaths[selectedRelease.id]
+        : false;
+
+    if (game?.executablePath || hasReleaseExecutable || isPlayableClassics) {
       return (
         <Button
           onClick={openGame}
@@ -705,15 +850,18 @@ export function HeroPanelActions() {
     const finishedDownloadAction = finishedDownloadButton();
     if (finishedDownloadAction) return finishedDownloadAction;
 
+    const hasReleaseDownload =
+      game?.shop === "custom" && selectedRelease !== null;
+
     return (
       <Button
-        onClick={() => setShowRepacksModal(true)}
+        onClick={() => void downloadSelectedRelease()}
         theme="outline"
-        disabled={isGameDownloading}
-        className={`hero-panel-actions__action ${repacks.length === 0 && !canDownloadOnSteam(officialMembers.steam) && !officialMembers.epic ? "hero-panel-actions__action--disabled" : ""}`}
+        disabled={isGameDownloading || isReleaseDownloading}
+        className={`hero-panel-actions__action ${repacks.length === 0 && !hasReleaseDownload && !canDownloadOnSteam(officialMembers.steam) && !officialMembers.epic ? "hero-panel-actions__action--disabled" : ""}`}
       >
         <DownloadIcon />
-        {t("download")}
+        {isReleaseDownloading ? t("release_downloading") : t("download")}
       </Button>
     );
   };
