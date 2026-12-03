@@ -166,6 +166,13 @@ export interface Download {
   debridQueuePosition?: number;
   debridPreparationDeadline?: number;
   customTrackers?: string[];
+  gameArchive?: {
+    gameId: string;
+    releaseId: string;
+    jobId?: number;
+    requestId?: number;
+    state: string;
+  };
 }
 
 export interface DownloadLayoutState {
