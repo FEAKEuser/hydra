@@ -1577,6 +1577,16 @@ export class DownloadManager {
           epic: download.epic
             ? { ...download.epic, error: epicManagedErrorCode(error) }
             : undefined,
+          gameArchive:
+            download.downloader === Downloader.GameArchive &&
+            download.gameArchive
+              ? {
+                  ...download.gameArchive,
+                  jobId: undefined,
+                  requestId: undefined,
+                  state: "error",
+                }
+              : download.gameArchive,
         });
         if (!isCurrent()) return;
 

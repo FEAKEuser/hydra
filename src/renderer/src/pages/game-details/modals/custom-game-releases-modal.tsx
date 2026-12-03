@@ -212,6 +212,11 @@ export function CustomGameReleasesModal({
     try {
       await window.electron.selectGameRelease(shop, objectId, release.id);
       setSelectedReleaseId(release.id);
+      window.dispatchEvent(
+        new CustomEvent("hydra:game-release-selected", {
+          detail: { shop, objectId, releaseId: release.id },
+        })
+      );
     } catch {
       setSelectionError(true);
     } finally {
