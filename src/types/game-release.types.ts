@@ -47,6 +47,9 @@ export interface GameReleasesPayload {
 export interface GameReleaseDownloadResult {
   ok: boolean;
   jobId?: number;
+  requestId?: number;
+  gameId?: string;
+  outputDir?: string;
   error?: string;
 }
 

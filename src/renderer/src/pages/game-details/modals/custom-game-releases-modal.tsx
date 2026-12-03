@@ -273,7 +273,7 @@ export function CustomGameReleasesModal({
       {downloadResult && (
         <p className="custom-game-releases__message">
           {downloadResult.ok
-            ? t("release_download_queued", { jobId: downloadResult.jobId })
+            ? t("release_download_queued")
             : t(
                 `release_download_${
                   downloadResult.error === "not_configured"

@@ -10,6 +10,11 @@ import {
 } from "./range-download-state";
 import { updateGameRecord } from "@main/services/game-record-updater";
 import { getEpicDownloadService } from "../epic/download";
+import {
+  cancelGameArchiveDownload,
+  enqueueGameRelease,
+  getGameArchiveDownloadState,
+} from "../game-archive-sync";
 import { epicManagedErrorCode } from "../epic/legendary-managed-runtime";
 import {
   Downloader,
@@ -186,6 +191,12 @@ export class DownloadManager {
     null;
   private static usingJsDownloader = false;
   private static usingEpicDownloader = false;
+  private static usingGameArchiveDownloader = false;
+  private static readonly archiveStatusCache = new Map<
+    string,
+    { at: number; state: string; error: string }
+  >();
+  private static readonly ARCHIVE_POLL_INTERVAL_MS = 3000;
   private static readonly epicCompletions = new Set<string>();
   private static isPreparingDownload = false;
   private static jsBatch: JsBatchState | null = null;
@@ -418,7 +429,11 @@ export class DownloadManager {
   }
 
   private static isHttpDownloader(downloader: Downloader): boolean {
-    return downloader !== Downloader.Torrent && downloader !== Downloader.Epic;
+    return (
+      downloader !== Downloader.Torrent &&
+      downloader !== Downloader.Epic &&
+      downloader !== Downloader.GameArchive
+    );
   }
 
   private static normalizeDownloadSpeedLimit(
@@ -795,7 +810,144 @@ export class DownloadManager {
     }
   }
 
+  private static async getDownloadStatusFromGameArchive(): Promise<DownloadProgress | null> {
+    if (!this.downloadingGameId) return null;
+    const downloadId = this.downloadingGameId;
+    const generation = this.startGeneration;
+    const download = await downloadsSublevel.get(downloadId);
+    if (
+      !download ||
+      !download.gameArchive?.jobId ||
+      this.downloadingGameId !== downloadId ||
+      this.startGeneration !== generation
+    ) {
+      return null;
+    }
+
+    const isCurrent = () =>
+      this.downloadingGameId === downloadId &&
+      this.startGeneration === generation;
+    const cached = this.archiveStatusCache.get(downloadId);
+    const now = Date.now();
+    if (cached && now - cached.at < this.ARCHIVE_POLL_INTERVAL_MS) {
+      return this.buildArchiveStatus(download, cached.state, cached.error);
+    }
+
+    let state: { state: string; error: string } | null;
+    try {
+      state = await getGameArchiveDownloadState(download.gameArchive.jobId);
+    } catch (error) {
+      logger.warn("[DownloadManager] Game Archive status poll failed", error);
+      return cached
+        ? this.buildArchiveStatus(download, cached.state, cached.error)
+        : null;
+    }
+    if (!isCurrent()) return null;
+    if (!state) {
+      await this.handleRuntimeDownloadError(
+        downloadId,
+        new Error("The Game Archive download job was not found."),
+        generation
+      );
+      return null;
+    }
+
+    this.archiveStatusCache.set(downloadId, {
+      at: now,
+      state: state.state,
+      error: state.error,
+    });
+
+    if (state.state === "failed" || state.state === "cancelled") {
+      await this.handleRuntimeDownloadError(
+        downloadId,
+        new Error(state.error || `Game Archive download ${state.state}`),
+        generation
+      );
+      return null;
+    }
+
+    return this.buildArchiveStatus(
+      download,
+      state.state,
+      state.error,
+      state.state === "ready"
+    );
+  }
+
+  private static async buildArchiveStatus(
+    download: Download,
+    state: string,
+    error: string,
+    complete = false
+  ): Promise<DownloadProgress | null> {
+    const downloadId = levelKeys.game(download.shop, download.objectId);
+    if (complete || state === "ready") {
+      const updated: Download = {
+        ...download,
+        progress: 1,
+        bytesDownloaded: download.fileSize ?? 0,
+        status: "complete",
+        gameArchive: download.gameArchive
+          ? { ...download.gameArchive, state }
+          : undefined,
+      };
+      await downloadsSublevel.put(downloadId, updated);
+      return {
+        numPeers: 0,
+        numSeeds: 0,
+        downloadSpeed: 0,
+        timeRemaining: -1,
+        isDownloadingMetadata: false,
+        isCheckingFiles: false,
+        progress: 1,
+        gameId: downloadId,
+        download: updated,
+      };
+    }
+
+    const progressByState: Record<string, number> = {
+      queued: 0.01,
+      running: 0.1,
+      downloading: 0.5,
+      password: 0.3,
+      extracting: 0.9,
+    };
+    const progress = Math.max(
+      download.progress,
+      progressByState[state] ?? download.progress
+    );
+    const updated: Download = {
+      ...download,
+      progress,
+      bytesDownloaded: download.fileSize
+        ? Math.round(download.fileSize * progress)
+        : 0,
+      status: "active",
+      gameArchive: download.gameArchive
+        ? { ...download.gameArchive, state }
+        : undefined,
+    };
+    await downloadsSublevel.put(downloadId, updated);
+    if (!this.usingGameArchiveDownloader) return null;
+    if (error) logger.warn(`[DownloadManager] Game Archive: ${error}`);
+    return {
+      numPeers: 0,
+      numSeeds: 0,
+      downloadSpeed: 0,
+      timeRemaining: -1,
+      isDownloadingMetadata: false,
+      isCheckingFiles: false,
+      progress,
+      gameId: downloadId,
+      download: updated,
+    };
+  }
+
   private static async getDownloadStatus(): Promise<DownloadProgress | null> {
+    if (this.usingGameArchiveDownloader && this.downloadingGameId) {
+      return this.getDownloadStatusFromGameArchive();
+    }
     if (this.usingEpicDownloader && this.downloadingGameId) {
       const id = this.downloadingGameId;
       const generation = this.startGeneration;
@@ -1298,6 +1450,7 @@ export class DownloadManager {
       this.downloadingGameId &&
       (this.usingJsDownloader ||
         this.usingEpicDownloader ||
+        this.usingGameArchiveDownloader ||
         this.isPreparingDownload)
     )
       return;
@@ -1355,6 +1508,7 @@ export class DownloadManager {
       this.downloadingGameId = null;
       this.usingJsDownloader = false;
       this.usingEpicDownloader = false;
+      this.usingGameArchiveDownloader = false;
       this.jsDownloader = null;
       this.jsBatch = null;
     }
@@ -1403,6 +1557,8 @@ export class DownloadManager {
     this.isPreparingDownload = false;
     this.usingJsDownloader = false;
     this.usingEpicDownloader = false;
+    this.usingGameArchiveDownloader = false;
+    this.archiveStatusCache.delete(downloadId);
     this.jsDownloader = null;
     this.jsBatch = null;
     WindowManager.mainWindow?.setProgressBar(-1);
@@ -1500,6 +1656,19 @@ export class DownloadManager {
     WindowManager.sendToAppWindows("on-seeding-status", seedStatus);
   }
 
+  private static async cancelArchiveRequest(downloadKey: string) {
+    const download = await downloadsSublevel.get(downloadKey);
+    const requestId = download?.gameArchive?.requestId;
+    if (
+      requestId &&
+      download &&
+      download.status !== "complete" &&
+      download.status !== "removed"
+    ) {
+      await cancelGameArchiveDownload(requestId);
+    }
+  }
+
   static async pauseDownload(downloadKey = this.downloadingGameId) {
     if (downloadKey === this.downloadingGameId) {
       this.startGeneration += 1;
@@ -1514,6 +1683,25 @@ export class DownloadManager {
       await getEpicDownloadService().stop(downloadKey ?? undefined);
       if (!isCurrent()) return;
       this.usingEpicDownloader = false;
+      this.isPreparingDownload = false;
+    } else if (isCurrent() && this.usingGameArchiveDownloader) {
+      if (downloadKey) {
+        await this.cancelArchiveRequest(downloadKey);
+        const download = await downloadsSublevel.get(downloadKey);
+        if (download?.gameArchive) {
+          await downloadsSublevel.put(downloadKey, {
+            ...download,
+            gameArchive: {
+              ...download.gameArchive,
+              jobId: undefined,
+              requestId: undefined,
+              state: "paused",
+            },
+          });
+        }
+        this.archiveStatusCache.delete(downloadKey);
+      }
+      this.usingGameArchiveDownloader = false;
       this.isPreparingDownload = false;
     } else if (isCurrent() && this.usingJsDownloader && this.jsDownloader) {
       logger.log("[DownloadManager] Pausing JS download");
@@ -1622,6 +1810,11 @@ export class DownloadManager {
         await getEpicDownloadService().stop(downloadKey ?? undefined);
         if (!isCurrent()) return;
         this.usingEpicDownloader = false;
+      } else if (this.usingGameArchiveDownloader) {
+        if (downloadKey) await this.cancelArchiveRequest(downloadKey);
+        if (!isCurrent()) return;
+        this.usingGameArchiveDownloader = false;
+        this.archiveStatusCache.delete(downloadKey ?? "");
       } else if (this.usingJsDownloader && this.jsDownloader) {
         logger.log("[DownloadManager] Cancelling JS download");
         const downloader = this.jsDownloader;
@@ -1648,11 +1841,16 @@ export class DownloadManager {
       this.isPreparingDownload = false;
       this.usingJsDownloader = false;
       this.usingEpicDownloader = false;
+      this.usingGameArchiveDownloader = false;
       this.jsBatch = null;
     } else if (downloadKey) {
       const download = await downloadsSublevel.get(downloadKey);
       if (download?.downloader === Downloader.Epic) {
         await getEpicDownloadService().stop(downloadKey);
+        return;
+      }
+      if (download?.downloader === Downloader.GameArchive) {
+        await this.cancelArchiveRequest(downloadKey);
         return;
       }
       await TorrentService.call("action", {
@@ -3537,6 +3735,52 @@ export class DownloadManager {
     const signal = externalSignal
       ? AbortSignal.any([externalSignal, this.preparationController.signal])
       : this.preparationController.signal;
+
+    if (download.downloader === Downloader.GameArchive) {
+      this.downloadingGameId = downloadId;
+      this.isPreparingDownload = false;
+      this.usingEpicDownloader = false;
+      this.usingJsDownloader = false;
+      this.usingGameArchiveDownloader = true;
+      this.jsDownloader = null;
+      this.jsBatch = null;
+      try {
+        if (!download.gameArchive) {
+          throw new Error("Game Archive download metadata is missing");
+        }
+        if (!download.gameArchive.jobId) {
+          const result = await enqueueGameRelease(
+            download.shop,
+            download.objectId,
+            download.gameArchive.releaseId,
+            download.downloadPath
+          );
+          if (!result.ok || !result.jobId) {
+            throw new Error(
+              result.error ?? "Could not queue the Game Archive download"
+            );
+          }
+          const archive = {
+            ...download.gameArchive,
+            gameId: result.gameId ?? download.gameArchive.gameId,
+            jobId: result.jobId,
+            requestId: result.requestId,
+            state: "queued",
+          };
+          await downloadsSublevel.put(downloadId, {
+            ...download,
+            gameArchive: archive,
+          });
+        }
+        this.archiveStatusCache.delete(downloadId);
+        return;
+      } catch (error) {
+        this.downloadingGameId = null;
+        this.usingGameArchiveDownloader = false;
+        this.archiveStatusCache.delete(downloadId);
+        throw error;
+      }
+    }
 
     if (download.downloader === Downloader.Epic) {
       this.downloadingGameId = downloadId;

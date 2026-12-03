@@ -1198,7 +1198,7 @@
     "releases_sync_failed": "Sync failed. Check the Game Archive API and token.",
     "release_download": "Download selected release",
     "release_downloading": "Queueing release...",
-    "release_download_queued": "Queued in Game Archive as job {{jobId}}.",
+    "release_download_queued": "Added to Hydra downloads.",
     "release_download_not_configured": "Game Archive download is not configured. Set the API URL and token.",
     "release_download_already_queued": "This release already has an active download request in Game Archive.",
     "release_download_queue_unavailable": "Game Archive download queue is unavailable.",

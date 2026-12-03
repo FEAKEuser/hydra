@@ -495,7 +495,7 @@ export function HeroPanelActions() {
         selectedRelease.id
       );
       if (result.ok) {
-        showSuccessToast(t("release_download_queued", { jobId: result.jobId }));
+        showSuccessToast(t("release_download_queued"));
       } else {
         showErrorToast(
           t("release_download_failed"),

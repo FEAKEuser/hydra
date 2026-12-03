@@ -1,6 +1,6 @@
 import type { GameReleaseDownloadResult, GameShop } from "@types";
 
-import { downloadGameRelease } from "@main/services/game-archive-sync";
+import { startGameArchiveDownload } from "@main/services/game-archive-download";
 
 import { registerEvent } from "../register-event";
 
@@ -10,6 +10,6 @@ const downloadRelease = async (
   objectId: string,
   releaseId: string
 ): Promise<GameReleaseDownloadResult> =>
-  downloadGameRelease(shop, objectId, releaseId);
+  startGameArchiveDownload(shop, objectId, releaseId);
 
 registerEvent("downloadGameRelease", downloadRelease);

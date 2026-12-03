@@ -115,6 +115,8 @@ const getConfig = (): GameArchiveConfig | null => {
   };
 };
 
+export const isGameArchiveConfigured = () => getConfig() !== null;
+
 const fetchJson = async <T>(
   config: GameArchiveConfig,
   path: string,
@@ -295,10 +297,11 @@ export const syncGameArchiveReleases =
     };
   };
 
-export const downloadGameRelease = async (
+export const enqueueGameRelease = async (
   shop: GameShop,
   objectId: string,
-  releaseId: string
+  releaseId: string,
+  outputDir = ""
 ): Promise<GameReleaseDownloadResult> => {
   const config = getConfig();
   if (!config) return { ok: false, error: "not_configured" };
@@ -325,19 +328,28 @@ export const downloadGameRelease = async (
   if (!archiveGameId) return { ok: false, error: "missing_archive_game" };
 
   try {
-    const result = await fetchJson<{ job_id: number }>(
-      config,
-      `api/games/${encodeURIComponent(archiveGameId)}/enqueue`,
-      {
-        method: "POST",
-        body: JSON.stringify({ release_id: release.id }),
-      }
-    );
+    const result = await fetchJson<{
+      job_id: number;
+      request_id: number;
+      output_dir: string;
+    }>(config, `api/games/${encodeURIComponent(archiveGameId)}/enqueue`, {
+      method: "POST",
+      body: JSON.stringify({
+        release_id: release.id,
+        output_dir: outputDir,
+      }),
+    });
     logger.info("Queued Game Archive release for download", {
       releaseId: release.id,
       jobId: result.job_id,
     });
-    return { ok: true, jobId: result.job_id };
+    return {
+      ok: true,
+      jobId: result.job_id,
+      requestId: result.request_id,
+      gameId: archiveGameId,
+      outputDir: result.output_dir,
+    };
   } catch (error) {
     const message = error instanceof Error ? error.message : "download failed";
     if (message.includes("already has an active download request")) {
@@ -351,6 +363,35 @@ export const downloadGameRelease = async (
       error,
     });
     return { ok: false, error: "failed" };
+  }
+};
+
+export const getGameArchiveDownloadState = async (jobId: number) => {
+  const config = getConfig();
+  if (!config) return null;
+
+  await fetchJson(config, "api/downloads/sync", { method: "POST" });
+  const rows = await fetchJson<
+    Array<{ job_id: number; state: string; error: string }>
+  >(config, "api/downloads?limit=500");
+  return rows.find((row) => row.job_id === jobId) ?? null;
+};
+
+export const cancelGameArchiveDownload = async (requestId: number) => {
+  const config = getConfig();
+  if (!config) return false;
+
+  try {
+    await fetchJson(config, `api/downloads/${requestId}/cancel`, {
+      method: "POST",
+    });
+    return true;
+  } catch (error) {
+    logger.warn("Failed to cancel Game Archive download", {
+      requestId,
+      error,
+    });
+    return false;
   }
 };
 
