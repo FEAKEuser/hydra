@@ -12,6 +12,7 @@ export const shouldShowLegacyCloudSaveTab = (
 ) =>
   shop !== "steam" &&
   getCloudSaveEmulatorProvider(shop, platform) === null &&
+  !isCloudSaveV2Eligible(shop, platform) &&
   isSignedIn &&
   hasActiveSubscription;
 

@@ -126,6 +126,7 @@ export const isCloudSaveV2Eligible = (
 ) =>
   shop === "steam" ||
   shop === "epic" ||
+  shop === "custom" ||
   getCloudSaveEmulatorProvider(shop, platform) !== null ||
   (objectId !== undefined &&
     parseRecompilationCloudSaveObjectId(shop, objectId) !== null);

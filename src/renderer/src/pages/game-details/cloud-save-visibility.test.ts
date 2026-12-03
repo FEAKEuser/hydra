@@ -80,13 +80,13 @@ describe("cloud save visibility", () => {
     }
   });
 
-  it("preserves the main-branch behavior for custom games", () => {
+  it("uses V2 for custom archive games", () => {
     assert.deepEqual(getCloudSaveVisibility("custom"), {
-      hero: null,
+      hero: "v2",
       settings: {
-        showV2: false,
-        showLegacy: true,
-        legacyPurpose: "active",
+        showV2: true,
+        showLegacy: false,
+        legacyPurpose: "archive",
       },
     });
   });

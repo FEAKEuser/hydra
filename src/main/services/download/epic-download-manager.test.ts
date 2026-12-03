@@ -212,6 +212,11 @@ function fixture() {
     "@main/helpers/browser-user-agent",
   ])
     modules[module] = {};
+  modules["../game-archive-sync"] = {
+    enqueueGameRelease: async () => ({ ok: false, error: "unexpected" }),
+    getGameArchiveDownloadState: async () => null,
+    cancelGameArchiveDownload: async () => false,
+  };
   modules["./js-http-downloader"] = {
     JsHttpDownloader: class {
       setMaxDownloadSpeedBytesPerSecond() {

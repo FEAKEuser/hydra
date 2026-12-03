@@ -1,0 +1,161 @@
+@use "../../../scss/globals.scss";
+
+.custom-game-releases-modal {
+  .custom-game-releases {
+    display: flex;
+    flex-direction: column;
+    gap: calc(globals.$spacing-unit * 3);
+    max-height: 56vh;
+    overflow-y: auto;
+    padding-right: calc(globals.$spacing-unit * 1);
+  }
+
+  .custom-game-releases__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: calc(globals.$spacing-unit * 2);
+  }
+
+  .custom-game-releases__message {
+    margin: 0;
+    color: globals.$subtle-color;
+    font-size: globals.$small-font-size;
+    padding: calc(globals.$spacing-unit * 3) 0;
+    text-align: center;
+  }
+
+  .custom-game-releases__group {
+    display: flex;
+    flex-direction: column;
+    gap: calc(globals.$spacing-unit * 1.5);
+  }
+
+  .custom-game-releases__group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(globals.$spacing-unit * 2);
+
+    h4 {
+      margin: 0;
+      font-size: globals.$small-font-size;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: globals.$subtle-color;
+    }
+
+    span {
+      color: globals.$subtle-color;
+      font-size: globals.$tiny-font-size;
+    }
+  }
+
+  .custom-game-releases__list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(globals.$spacing-unit * 1);
+  }
+
+  .custom-game-releases__release {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(globals.$spacing-unit * 2);
+    padding: calc(globals.$spacing-unit * 1.5) calc(globals.$spacing-unit * 2);
+    border: 1px solid globals.$border-color;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.03);
+  }
+
+  .custom-game-releases__release--selected {
+    border-color: globals.$brand-teal;
+    box-shadow: inset 3px 0 0 globals.$brand-teal;
+  }
+
+  .custom-game-releases__release-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(globals.$spacing-unit * 0.75);
+  }
+
+  .custom-game-releases__release-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: calc(globals.$spacing-unit * 1);
+
+    h5 {
+      margin: 0;
+      font-size: globals.$body-font-size;
+      font-weight: 500;
+      color: globals.$body-color;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .custom-game-releases__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: calc(globals.$spacing-unit * 1);
+    color: globals.$subtle-color;
+    font-size: globals.$tiny-font-size;
+
+    > span + span::before {
+      content: "·";
+      margin-right: calc(globals.$spacing-unit * 1);
+      color: globals.$subtle-color;
+    }
+  }
+
+  .custom-game-releases__tag {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .custom-game-releases__badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: rgb(253, 230, 138);
+    font-size: globals.$tiny-font-size;
+    white-space: nowrap;
+  }
+
+  .custom-game-releases__status {
+    font-size: globals.$tiny-font-size;
+    color: globals.$subtle-color;
+  }
+
+  .custom-game-releases__status--latest,
+  .custom-game-releases__status--active {
+    color: globals.$success-color;
+  }
+
+  .custom-game-releases__status--unavailable {
+    color: globals.$error-color;
+  }
+
+  .custom-game-releases__actions {
+    display: flex;
+    align-items: center;
+    gap: calc(globals.$spacing-unit * 1);
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 640px) {
+    .custom-game-releases__release {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .custom-game-releases__actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+}

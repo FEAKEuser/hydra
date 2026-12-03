@@ -5,16 +5,20 @@ import {
 } from "@shared";
 
 import { HydraApi } from "../hydra-api";
+import { isLocalCloudSaveEnabled } from "./local-cloud-save";
 
 export const canAccessCloudSaves = (
   isLoggedIn: boolean,
   hasActiveSubscription: boolean
-) => getCloudSaveAccessAction(isLoggedIn, hasActiveSubscription) === "open";
+) =>
+  isLocalCloudSaveEnabled() ||
+  getCloudSaveAccessAction(isLoggedIn, hasActiveSubscription) === "open";
 
 export const assertCloudSaveSubscription = (
   isLoggedIn = HydraApi.isLoggedIn(),
   hasActiveSubscription = HydraApi.hasActiveSubscription()
 ) => {
+  if (isLocalCloudSaveEnabled()) return;
   if (!isLoggedIn) {
     throw new UserNotLoggedInError();
   }

@@ -48,6 +48,22 @@ describe("Cloud Save launcher API contract", () => {
       })
     );
   });
+  it("accepts custom archive restores", () => {
+    const manifest = {
+      snapshot: {
+        id: "custom-snapshot",
+        version: 1,
+        shop: "custom",
+        objectId: "0f8fad5b-d9cb-469f-a165-70867728950e",
+      },
+      customPathRawPaths: [],
+      variants: [{ variantId: firstVariantId, kind: "default" }],
+      files: [
+        { ...file(firstVariantId), rawPath: "<winDocuments>/Elden Ring" },
+      ],
+    };
+    assert.equal(validateRestoreManifest(manifest).snapshot.shop, "custom");
+  });
   it("maps a recompilation restore back to the port's own key", () => {
     const manifest = {
       snapshot: {

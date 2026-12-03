@@ -49,6 +49,7 @@ import { migrateGameVisibilityFields } from "./services/library-sync/game-visibi
 import { UmuUpdater } from "./services/umu-updater";
 import { initializeScreenshots } from "./services/screenshots";
 import { setTrackedGamesRunningListenerErrorReporter } from "./services/game-running-state";
+import { syncGameArchiveReleases } from "./services/game-archive-sync";
 
 const hasMissingSeedFiles = async (download: Download): Promise<boolean> => {
   if (!download.folderName) return false;
@@ -132,6 +133,9 @@ export const loadState = async () => {
   void watchSteamLibraries();
   void reconcileRecompilationDiscs();
   void syncRetroAchievementsEmulatorCredentials();
+  void syncGameArchiveReleases().catch((error) => {
+    logger.warn("Game Archive release sync on startup failed", error);
+  });
 
   await HydraApi.setupApi().then(async () => {
     void ScreenshotInputService.refreshFeatureFlag();

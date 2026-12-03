@@ -9,10 +9,10 @@ import {
   isCloudSaveV2Eligible,
 } from "./cloud-save-emulator-provider.js";
 
-it("offers V2 for Epic catalogue games without exposing emulator file selection", () => {
+it("offers V2 for catalogue and custom games without exposing emulator file selection", () => {
   assert.equal(isCloudSaveV2Eligible("epic"), true);
   assert.equal(isCloudSaveV2Eligible("steam"), true);
-  assert.equal(isCloudSaveV2Eligible("custom"), false);
+  assert.equal(isCloudSaveV2Eligible("custom"), true);
   assert.equal(canSelectCloudSaveCustomFile("epic"), false);
 });
 

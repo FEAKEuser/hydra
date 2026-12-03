@@ -7,6 +7,9 @@ import type {
   SystemPowerAction,
   AppUpdaterEvent,
   GameShop,
+  GameReleasesPayload,
+  GameArchiveSyncResult,
+  GameReleaseDownloadResult,
   Steam250Game,
   DownloadProgress,
   SeedingStatus,
@@ -628,6 +631,27 @@ declare global {
       shop: GameShop,
       objectId: string
     ) => Promise<LibraryGame | null>;
+    getGameReleases: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<GameReleasesPayload>;
+    selectGameRelease: (
+      shop: GameShop,
+      objectId: string,
+      releaseId: string
+    ) => Promise<string>;
+    syncGameArchiveReleases: () => Promise<GameArchiveSyncResult>;
+    downloadGameRelease: (
+      shop: GameShop,
+      objectId: string,
+      releaseId: string
+    ) => Promise<GameReleaseDownloadResult>;
+    setGameReleaseExecutable: (
+      shop: GameShop,
+      objectId: string,
+      releaseId: string,
+      executablePath: string
+    ) => Promise<Record<string, string>>;
     getGameReviewPlaytime: (
       shop: GameShop,
       objectId: string
