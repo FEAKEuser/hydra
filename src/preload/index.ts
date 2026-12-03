@@ -7,6 +7,7 @@ import type {
   SystemPowerAction,
   GameShop,
   GameReleasesPayload,
+  GameArchiveSyncResult,
   DownloadProgress,
   UserPreferences,
   ScreenshotInputStatus,
@@ -1380,6 +1381,10 @@ contextBridge.exposeInMainWorld("electron", {
       objectId,
       releaseId
     ) as Promise<string>,
+  syncGameArchiveReleases: () =>
+    ipcRenderer.invoke(
+      "syncGameArchiveReleases"
+    ) as Promise<GameArchiveSyncResult>,
   getGameReviewPlaytime: (shop: GameShop, objectId: string) =>
     ipcRenderer.invoke("getGameReviewPlaytime", shop, objectId),
   resetGameAchievements: (shop: GameShop, objectId: string) =>

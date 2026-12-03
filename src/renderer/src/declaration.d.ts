@@ -8,6 +8,7 @@ import type {
   AppUpdaterEvent,
   GameShop,
   GameReleasesPayload,
+  GameArchiveSyncResult,
   Steam250Game,
   DownloadProgress,
   SeedingStatus,
@@ -638,6 +639,7 @@ declare global {
       objectId: string,
       releaseId: string
     ) => Promise<string>;
+    syncGameArchiveReleases: () => Promise<GameArchiveSyncResult>;
     getGameReviewPlaytime: (
       shop: GameShop,
       objectId: string

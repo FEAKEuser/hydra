@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatBytes } from "@shared";
@@ -67,31 +67,54 @@ export function CustomGameReleasesModal({
   );
   const [error, setError] = useState(false);
   const [selectionError, setSelectionError] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<"disabled" | "failed" | null>(
+    null
+  );
+  const requestIdRef = useRef(0);
+
+  const loadReleases = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    setIsLoading(true);
+    setError(false);
+    try {
+      const payload = await window.electron.getGameReleases(shop, objectId);
+      if (requestIdRef.current !== requestId) return;
+      setReleases(payload.releases);
+      setSelectedReleaseId(payload.selectedReleaseId);
+    } catch {
+      if (requestIdRef.current === requestId) setError(true);
+    } finally {
+      if (requestIdRef.current === requestId) setIsLoading(false);
+    }
+  }, [shop, objectId]);
 
   useEffect(() => {
     if (!visible) return;
 
-    let cancelled = false;
-    setIsLoading(true);
-    setError(false);
-    window.electron
-      .getGameReleases(shop, objectId)
-      .then((payload) => {
-        if (cancelled) return;
-        setReleases(payload.releases);
-        setSelectedReleaseId(payload.selectedReleaseId);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
+    void loadReleases();
     return () => {
-      cancelled = true;
+      requestIdRef.current += 1;
     };
-  }, [visible, shop, objectId]);
+  }, [visible, loadReleases]);
+
+  const syncReleases = async () => {
+    setIsSyncing(true);
+    setSyncError(null);
+    try {
+      const result = await window.electron.syncGameArchiveReleases();
+      if (!result.enabled) {
+        setSyncError("disabled");
+        return;
+      }
+      if (result.error) setSyncError("failed");
+      await loadReleases();
+    } catch {
+      setSyncError("failed");
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const groupedReleases = useMemo(() => {
     const sorted = [...releases].sort(
@@ -132,6 +155,21 @@ export function CustomGameReleasesModal({
       large
       className="custom-game-releases-modal"
     >
+      <div className="custom-game-releases__toolbar">
+        <Button
+          type="button"
+          theme="outline"
+          disabled={isSyncing || isLoading}
+          onClick={() => void syncReleases()}
+        >
+          {isSyncing ? t("releases_syncing") : t("releases_sync")}
+        </Button>
+      </div>
+      {syncError && (
+        <p className="custom-game-releases__message">
+          {t(`releases_sync_${syncError}`)}
+        </p>
+      )}
       {isLoading && (
         <p className="custom-game-releases__message">{t("releases_loading")}</p>
       )}

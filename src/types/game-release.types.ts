@@ -40,3 +40,12 @@ export interface GameReleasesPayload {
   releases: GameRelease[];
   selectedReleaseId: string | null;
 }
+
+export interface GameArchiveSyncResult {
+  enabled: boolean;
+  matched: number;
+  updated: number;
+  unmatched: number;
+  releaseCount: number;
+  error: string;
+}

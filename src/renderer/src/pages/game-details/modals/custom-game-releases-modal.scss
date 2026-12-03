@@ -10,6 +10,12 @@
     padding-right: calc(globals.$spacing-unit * 1);
   }
 
+  .custom-game-releases__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: calc(globals.$spacing-unit * 2);
+  }
+
   .custom-game-releases__message {
     margin: 0;
     color: globals.$subtle-color;
