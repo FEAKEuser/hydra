@@ -14,6 +14,8 @@ import type {
   DownloadProgress,
   SeedingStatus,
   UserPreferences,
+  RemoteServiceProbePayload,
+  RemoteProbeResult,
   ScreenshotInputStatus,
   StartGameDownloadPayload,
   RealDebridUser,
@@ -749,6 +751,9 @@ declare global {
     updateUserPreferences: (
       preferences: Partial<UserPreferences>
     ) => Promise<void>;
+    testRemoteServiceConnection: (
+      payload: RemoteServiceProbePayload
+    ) => Promise<RemoteProbeResult>;
     /* Emulators */
     getEmulatorConfigs: () => Promise<EmulatorConfigMap>;
     getRpcs3ConfigRootStatus: () => Promise<

@@ -11,6 +11,8 @@ import type {
   GameReleaseDownloadResult,
   DownloadProgress,
   UserPreferences,
+  RemoteServiceProbePayload,
+  RemoteProbeResult,
   ScreenshotInputStatus,
   AppUpdaterEvent,
   StartGameDownloadPayload,
@@ -1030,6 +1032,11 @@ contextBridge.exposeInMainWorld("electron", {
   getUserPreferences: () => ipcRenderer.invoke("getUserPreferences"),
   updateUserPreferences: (preferences: Partial<UserPreferences>) =>
     ipcRenderer.invoke("updateUserPreferences", preferences),
+  testRemoteServiceConnection: (payload: RemoteServiceProbePayload) =>
+    ipcRenderer.invoke(
+      "testRemoteServiceConnection",
+      payload
+    ) as Promise<RemoteProbeResult>,
   onUserPreferencesUpdated: (
     cb: (preferences: UserPreferences | null) => void
   ) => {

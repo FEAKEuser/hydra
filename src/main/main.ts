@@ -50,6 +50,7 @@ import { UmuUpdater } from "./services/umu-updater";
 import { initializeScreenshots } from "./services/screenshots";
 import { setTrackedGamesRunningListenerErrorReporter } from "./services/game-running-state";
 import { syncGameArchiveReleases } from "./services/game-archive-sync";
+import { loadRemoteServiceSettings } from "./services/apply-remote-service-settings";
 
 const hasMissingSeedFiles = async (download: Download): Promise<boolean> => {
   if (!download.folderName) return false;
@@ -133,14 +134,18 @@ export const loadState = async () => {
   void watchSteamLibraries();
   void reconcileRecompilationDiscs();
   void syncRetroAchievementsEmulatorCredentials();
+  await loadRemoteServiceSettings();
   void syncGameArchiveReleases().catch((error) => {
     logger.warn("Game Archive release sync on startup failed", error);
   });
-  const gameArchiveSyncTimer = setInterval(() => {
-    void syncGameArchiveReleases().catch((error) => {
-      logger.warn("Game Archive periodic release sync failed", error);
-    });
-  }, 30 * 60 * 1000);
+  const gameArchiveSyncTimer = setInterval(
+    () => {
+      void syncGameArchiveReleases().catch((error) => {
+        logger.warn("Game Archive periodic release sync failed", error);
+      });
+    },
+    30 * 60 * 1000
+  );
   gameArchiveSyncTimer.unref?.();
 
   await HydraApi.setupApi().then(async () => {

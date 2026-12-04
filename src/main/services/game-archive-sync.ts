@@ -18,7 +18,10 @@ import {
   levelKeys,
 } from "@main/level";
 
-import { matchArchiveGame, type GameArchiveListItem } from "./game-archive-match";
+import {
+  matchArchiveGame,
+  type GameArchiveListItem,
+} from "./game-archive-match";
 import { updateGameRecord } from "./game-record-updater";
 
 const EDITIONS = [
@@ -98,10 +101,24 @@ const GAME_ARCHIVE_ERROR_MESSAGES = {
   notAvailable: "not available",
 } as const;
 
+export interface StoredGameArchiveSettings {
+  url: string;
+  token: string;
+}
+
+let storedSettings: StoredGameArchiveSettings | null = null;
+
+export const setGameArchiveSettings = (
+  settings: StoredGameArchiveSettings | null
+) => {
+  storedSettings = settings;
+};
+
 const getConfig = (): GameArchiveConfig | null => {
   const rawUrl =
     process.env.HYDRA_GAME_ARCHIVE_API_URL?.trim() ||
-    process.env.GAME_ARCHIVE_API_URL?.trim();
+    process.env.GAME_ARCHIVE_API_URL?.trim() ||
+    storedSettings?.url.trim();
   if (!rawUrl) return null;
 
   let url: URL;
@@ -121,6 +138,7 @@ const getConfig = (): GameArchiveConfig | null => {
     token:
       process.env.HYDRA_GAME_ARCHIVE_API_TOKEN?.trim() ??
       process.env.GAME_ARCHIVE_API_TOKEN?.trim() ??
+      storedSettings?.token ??
       "",
   };
 };
@@ -262,8 +280,8 @@ const syncGame = async (
     releases.find((release) => release.status === "latest") ?? null;
   const updateAvailable = Boolean(
     selectedRelease?.status === "superseded" &&
-    latestRelease &&
-    latestRelease.id !== selectedRelease.id
+      latestRelease &&
+      latestRelease.id !== selectedRelease.id
   );
   if ((game.updateAvailable ?? false) !== updateAvailable) {
     await updateGameRecord(key, () => ({ updateAvailable }));

@@ -210,6 +210,11 @@ export interface DownloadDirectoryPreference {
 export interface UserPreferences {
   downloadsPath?: string | null;
   defaultWinePrefixPath?: string | null;
+  webdavUrl?: string;
+  webdavUsername?: string;
+  webdavPassword?: string;
+  gameArchiveApiUrl?: string;
+  gameArchiveApiToken?: string;
   downloadDirectories?: DownloadDirectoryPreference[];
   optionalDownloadsPaths?: string[];
   ggDealsApiKey?: string | null;

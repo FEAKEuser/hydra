@@ -1,4 +1,5 @@
 import { updateGameRecord } from "@main/services/game-record-updater";
+import { applyRemoteServiceSettings } from "@main/services/apply-remote-service-settings";
 import { registerEvent } from "../register-event";
 import path from "node:path";
 
@@ -226,6 +227,7 @@ const updateUserPreferences = async (
 
   Wine.syncUserPreferences(updatedPreferences);
   ScreenshotInputService.syncUserPreferences(updatedPreferences);
+  applyRemoteServiceSettings(updatedPreferences);
 
   await updateEmulatorAchievementTracking(preferences, updatedPreferences);
   await unlinkRetroAchievementsEmulatorAccount(preferences);
