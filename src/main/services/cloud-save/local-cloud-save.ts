@@ -45,8 +45,24 @@ type WebDavRequestInit = Omit<RequestInit, "headers"> & {
   headers?: Record<string, string>;
 };
 
+export interface StoredLocalCloudSaveSettings {
+  url: string;
+  username: string;
+  password: string;
+}
+
+let storedSettings: StoredLocalCloudSaveSettings | null = null;
+
+export const setLocalCloudSaveSettings = (
+  settings: StoredLocalCloudSaveSettings | null
+) => {
+  storedSettings = settings;
+};
+
 const getWebDavConfig = (): WebDavConfig | null => {
-  const rawUrl = process.env.HYDRA_CLOUD_SAVE_WEBDAV_URL?.trim();
+  const rawUrl =
+    process.env.HYDRA_CLOUD_SAVE_WEBDAV_URL?.trim() ||
+    storedSettings?.url.trim();
   if (!rawUrl) return null;
 
   let url: URL;
@@ -66,8 +82,14 @@ const getWebDavConfig = (): WebDavConfig | null => {
     );
   }
 
-  const username = process.env.HYDRA_CLOUD_SAVE_WEBDAV_USERNAME ?? "";
-  const password = process.env.HYDRA_CLOUD_SAVE_WEBDAV_PASSWORD ?? "";
+  const username =
+    process.env.HYDRA_CLOUD_SAVE_WEBDAV_USERNAME ??
+    storedSettings?.username ??
+    "";
+  const password =
+    process.env.HYDRA_CLOUD_SAVE_WEBDAV_PASSWORD ??
+    storedSettings?.password ??
+    "";
   return {
     baseUrl: url.href.endsWith("/") ? url.href : `${url.href}/`,
     authorization: username

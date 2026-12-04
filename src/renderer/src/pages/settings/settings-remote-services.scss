@@ -1,0 +1,28 @@
+@use "../../scss/globals.scss";
+
+.settings-remote-services {
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: calc(globals.$spacing-unit * 1.5);
+    margin-top: calc(globals.$spacing-unit);
+    flex-wrap: wrap;
+  }
+
+  &__result {
+    font-size: globals.$tiny-font-size;
+
+    &--ok {
+      color: globals.$success-color;
+    }
+
+    &--error {
+      color: globals.$error-color;
+    }
+  }
+
+  &__hint {
+    color: globals.$subtle-color;
+    font-size: globals.$tiny-font-size;
+  }
+}

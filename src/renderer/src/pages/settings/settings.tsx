@@ -14,6 +14,7 @@ import {
   GearIcon,
   LinkIcon,
   PlayIcon,
+  ServerIcon,
   VideoIcon,
   ShieldCheckIcon,
 } from "@primer/octicons-react";
@@ -28,6 +29,7 @@ import { SettingsContextIntegrations } from "./settings-context-integrations";
 import { SettingsContextCompatibility } from "./settings-context-compatibility";
 import { SettingsContextBigPicture } from "./settings-context-big-picture";
 import { SettingsContextEmulation } from "./emulation/settings-context-emulation";
+import { SettingsRemoteServices } from "./settings-remote-services";
 
 export default function Settings() {
   const { t } = useTranslation("settings");
@@ -76,6 +78,11 @@ export default function Settings() {
         id: "integrations" as const,
         label: t("integrations"),
         icon: <CloudIcon size={16} />,
+      },
+      {
+        id: "remote_services" as const,
+        label: t("remote_services"),
+        icon: <ServerIcon size={16} />,
       },
       {
         id: "compatibility" as const,
@@ -142,6 +149,10 @@ export default function Settings() {
 
             if (selectedCategoryId === "integrations") {
               return <SettingsContextIntegrations />;
+            }
+
+            if (selectedCategoryId === "remote_services") {
+              return <SettingsRemoteServices />;
             }
 
             if (selectedCategoryId === "compatibility") {
