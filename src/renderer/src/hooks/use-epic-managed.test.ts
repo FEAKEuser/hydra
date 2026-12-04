@@ -2411,6 +2411,9 @@ describe("Epic managed UI lifecycle", () => {
           "../modals/custom-game-releases-modal": {
             CustomGameReleasesModal: () => null,
           },
+          "../modals/pansou-search-modal": {
+            PanSouSearchModal: () => null,
+          },
           "../release-download-error": {
             getReleaseDownloadErrorKey: () => "release_download_failed",
           },
