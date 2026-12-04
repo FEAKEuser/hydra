@@ -905,7 +905,7 @@ export class DownloadManager {
       }
     }
 
-    if (state.state === "ready") {
+    if (state.state === "ready" && download.gameArchive.verifyTargetWasEmpty) {
       const targetPath = download.folderName
         ? path.join(download.downloadPath, download.folderName)
         : download.downloadPath;
@@ -3910,6 +3910,7 @@ export class DownloadManager {
             jobId: result.jobId,
             requestId: result.requestId,
             state: "queued",
+            sha256: archiveDownload.gameArchive?.sha256 ?? null,
           };
           await downloadsSublevel.put(downloadId, {
             ...archiveDownload,

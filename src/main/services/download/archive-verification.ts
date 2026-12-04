@@ -65,8 +65,13 @@ export const verifyArchiveDownload = async ({
 
   if (expectedSizeBytes !== null) {
     let totalSize = 0;
-    for (const file of files) {
-      totalSize += (await fs.promises.stat(file)).size;
+    try {
+      for (const file of files) {
+        totalSize += (await fs.promises.stat(file)).size;
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return { ok: false, reason: "unreadable", detail: String(code ?? error) };
     }
     if (totalSize !== expectedSizeBytes) {
       return {
@@ -85,7 +90,13 @@ export const verifyArchiveDownload = async ({
         detail: `sha256 requires a single file, found ${files.length}`,
       };
     }
-    const actual = await hashFile(files[0]);
+    let actual: string;
+    try {
+      actual = await hashFile(files[0]);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return { ok: false, reason: "unreadable", detail: String(code ?? error) };
+    }
     if (actual !== expectedSha256.toLowerCase()) {
       return {
         ok: false,

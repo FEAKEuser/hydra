@@ -7,6 +7,9 @@ import { isRedistributablePath } from "./game-executable-ranking.js";
 const IGNORED_EXECUTABLES =
   /^(unins\d*|uninstall(er)?|setup|install(er)?|dxsetup|vcredist(_x86|_x64)?|dotnetfx|oalinst|crashreportclient|crashpad_handler|unitycrashhandler(32|64)|unrealcefsubprocess|start_protected_game|easyanticheat(_eac)?|eac_launcher|beservice|socialclubhelper|benchmark)\.exe$/i;
 
+const INSTALLER_WORD =
+  /(^|[\s._-])(setup|install|installer|uninstall|uninstaller)([\s._-]|$)/i;
+
 const TITLE_NOISE: Record<string, true> = {
   the: true,
   a: true,
@@ -78,6 +81,7 @@ export const rankExecutableCandidatesByTitle = (
     .flatMap((relativePath) => {
       if (!relativePath.toLowerCase().endsWith(".exe")) return [];
       if (IGNORED_EXECUTABLES.test(path.basename(relativePath))) return [];
+      if (INSTALLER_WORD.test(path.basename(relativePath))) return [];
       if (isRedistributablePath(relativePath)) return [];
       const score = scoreCandidate(relativePath, title);
       if (score <= 0) return [];

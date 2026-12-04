@@ -44,6 +44,23 @@ describe("Game executable title matching", () => {
     );
   });
 
+  it("rejects title-prefixed installers", () => {
+    assert.equal(
+      rankExecutableCandidatesByTitle(
+        ["Hades Setup.exe", "Hades Uninstall.exe"],
+        "Hades"
+      ),
+      null
+    );
+    assert.equal(
+      rankExecutableCandidatesByTitle(
+        ["Hades Setup.exe", "Hades.exe"],
+        "Hades"
+      ),
+      "Hades.exe"
+    );
+  });
+
   it("rejects installers, redistributables and unrelated binaries", () => {
     assert.equal(
       rankExecutableCandidatesByTitle(

@@ -5,6 +5,8 @@ import type {
   GameReleaseDownloadResult,
   GameShop,
 } from "@types";
+import fs from "node:fs";
+import path from "node:path";
 
 import { defaultDownloadsPath } from "@main/constants";
 import {
@@ -62,6 +64,13 @@ export const startGameArchiveDownload = async (
       .trim()
       .slice(0, 120) || `Game [${objectId.slice(0, 8)}]`;
 
+  // Integrity checks compare the release metadata with the landed files, so
+  // only a target that started empty can be attributed entirely to this job.
+  const verifyTargetWasEmpty = await fs.promises
+    .readdir(path.join(downloadPath, folderName))
+    .then((entries) => entries.length === 0)
+    .catch(() => true);
+
   if (
     existing &&
     existing.downloader !== Downloader.GameArchive &&
@@ -103,6 +112,7 @@ export const startGameArchiveDownload = async (
       releaseId: release.id,
       state: "queued",
       sha256: release.sha256 ?? null,
+      verifyTargetWasEmpty,
     },
   };
 

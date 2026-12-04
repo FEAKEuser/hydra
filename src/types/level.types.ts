@@ -173,6 +173,7 @@ export interface Download {
     requestId?: number;
     state: string;
     sha256?: string | null;
+    verifyTargetWasEmpty?: boolean;
   };
 }
 

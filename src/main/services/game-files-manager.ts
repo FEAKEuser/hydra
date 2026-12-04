@@ -899,7 +899,7 @@ export class GameFilesManager {
       ]);
 
       if (!download || !game) return false;
-      if (game.executablePath) return true;
+      if (game.executablePath && !download.gameArchive?.releaseId) return true;
       if (!download.folderName) return false;
 
       const gameFolderPath = path.join(
