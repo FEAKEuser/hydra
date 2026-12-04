@@ -13,6 +13,7 @@ import type { GameRelease, GameShop } from "@types";
 
 import { Button, Modal } from "@renderer/components";
 import { gameDetailsContext } from "@renderer/context";
+import { getReleaseDownloadErrorKey } from "../release-download-error";
 
 import "./custom-game-releases-modal.scss";
 
@@ -279,20 +280,7 @@ export function CustomGameReleasesModal({
         <p className="custom-game-releases__message">
           {downloadResult.ok
             ? t("release_download_queued")
-            : t(
-                `release_download_${
-                  downloadResult.error === "not_configured"
-                    ? "not_configured"
-                    : downloadResult.error === "already_queued"
-                      ? "already_queued"
-                      : downloadResult.error === "queue_unavailable"
-                        ? "queue_unavailable"
-                        : downloadResult.error === "unknown_release" ||
-                            downloadResult.error === "missing_archive_game"
-                          ? "missing_identity"
-                          : "failed"
-                }`
-              )}
+            : t(getReleaseDownloadErrorKey(downloadResult.error))}
         </p>
       )}
       {isLoading && (

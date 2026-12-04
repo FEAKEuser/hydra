@@ -215,6 +215,9 @@ function fixture() {
   modules["../game-archive-sync"] = {
     enqueueGameRelease: async () => ({ ok: false, error: "unexpected" }),
     getGameArchiveDownloadState: async () => null,
+    getGameArchiveDownloadRecord: async () => null,
+    syncGameArchiveDownloads: async () => false,
+    GameArchiveApiError: class extends Error {},
     cancelGameArchiveDownload: async () => false,
   };
   modules["./js-http-downloader"] = {

@@ -1,4 +1,3 @@
-import { removeDiacritics } from "@shared";
 import type {
   GameRelease,
   GameReleaseEdition,
@@ -9,6 +8,8 @@ import type {
   GameArchiveSyncResult,
 } from "@types";
 
+import { logger } from "@main/services/logger";
+
 import {
   gameReleaseExecutablesSublevel,
   gameReleaseSelectionsSublevel,
@@ -16,7 +17,11 @@ import {
   gamesSublevel,
   levelKeys,
 } from "@main/level";
-import { logger } from "@main/services/logger";
+
+import {
+  matchArchiveGame,
+  type GameArchiveListItem,
+} from "./game-archive-match";
 
 const EDITIONS = [
   "base",
@@ -48,13 +53,6 @@ interface GameArchiveConfig {
   token: string;
 }
 
-interface GameArchiveListItem {
-  id: string;
-  title: string;
-  normalized_title: string;
-  aliases: string[];
-}
-
 interface GameArchiveRelease {
   id: string;
   game_id: string;
@@ -82,11 +80,23 @@ interface GameArchiveDetail {
   selection: { release: { id: string } | null } | null;
 }
 
-const normalizeTitle = (value: string) =>
-  removeDiacritics(value)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+export class GameArchiveApiError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+
+  constructor(message: string, status: number, code: string | null) {
+    super(message);
+    this.name = "GameArchiveApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// Kept for servers that only return the legacy prose detail.
+const GAME_ARCHIVE_ERROR_MESSAGES = {
+  alreadyQueued: "already has an active download request",
+  notAvailable: "not available",
+} as const;
 
 const getConfig = (): GameArchiveConfig | null => {
   const rawUrl =
@@ -133,19 +143,26 @@ const fetchJson = async <T>(
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
-    let detail = "";
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      detail =
-        typeof body.detail === "string"
-          ? body.detail
-          : body.detail
-            ? JSON.stringify(body.detail)
-            : "";
-    } catch {
-      // The status code is still useful when the API does not return JSON.
+    const body = (await response.json().catch(() => null)) as {
+      detail?: unknown;
+    } | null;
+    const detail = body?.detail;
+    let code: string | null = null;
+    let message = "";
+    if (typeof detail === "string") {
+      message = detail;
+    } else if (detail && typeof detail === "object") {
+      const record = detail as Record<string, unknown>;
+      if (typeof record.code === "string") code = record.code;
+      if (typeof record.error === "string") message = record.error;
+      else if (typeof record.message === "string") message = record.message;
+      else message = JSON.stringify(detail);
     }
-    throw new Error(detail || `Game Archive API returned ${response.status}`);
+    throw new GameArchiveApiError(
+      message || `Game Archive API returned ${response.status}`,
+      response.status,
+      code
+    );
   }
   return (await response.json()) as T;
 };
@@ -172,15 +189,6 @@ const toRelease = (release: GameArchiveRelease): GameRelease => ({
   downloadedAt: release.downloaded_at,
 });
 
-const findArchiveGame = (games: GameArchiveListItem[], title: string) => {
-  const normalizedTitle = normalizeTitle(title);
-  return games.find(
-    (game) =>
-      normalizeTitle(game.normalized_title) === normalizedTitle ||
-      game.aliases.some((alias) => normalizeTitle(alias) === normalizedTitle)
-  );
-};
-
 const syncGame = async (
   config: GameArchiveConfig,
   game: { title: string },
@@ -191,9 +199,16 @@ const syncGame = async (
     config,
     `api/games?q=${query}&limit=60`
   );
-  const archiveGame = findArchiveGame(result.games ?? [], game.title);
-  if (!archiveGame) return null;
-
+  const match = matchArchiveGame(result.games ?? [], game.title);
+  if (!match) return null;
+  if (match.confidence < 1) {
+    logger.info("Game Archive title matched approximately", {
+      title: game.title,
+      archiveTitle: match.game.title,
+      confidence: match.confidence,
+    });
+  }
+  const archiveGame = match.game;
   const detail = await fetchJson<GameArchiveDetail>(
     config,
     `api/games/${encodeURIComponent(archiveGame.id)}`
@@ -254,6 +269,8 @@ export const syncGameArchiveReleases =
     let updated = 0;
     let releaseCount = 0;
     let unmatched = 0;
+    let failed = 0;
+    let firstError = "";
 
     for (const { key, game } of customGames) {
       try {
@@ -266,18 +283,14 @@ export const syncGameArchiveReleases =
         if (result.updated) updated += 1;
         releaseCount += result.releases.length;
       } catch (error) {
+        failed += 1;
+        if (!firstError) {
+          firstError = error instanceof Error ? error.message : "sync failed";
+        }
         logger.warn("Game Archive release sync failed", {
           title: game.title,
           error,
         });
-        return {
-          enabled: true,
-          matched,
-          updated,
-          unmatched,
-          releaseCount,
-          error: error instanceof Error ? error.message : "sync failed",
-        };
       }
     }
 
@@ -286,6 +299,7 @@ export const syncGameArchiveReleases =
       updated,
       unmatched,
       releaseCount,
+      failed,
     });
     return {
       enabled: true,
@@ -293,7 +307,7 @@ export const syncGameArchiveReleases =
       updated,
       unmatched,
       releaseCount,
-      error: "",
+      error: failed > 0 ? `${failed} game(s) failed: ${firstError}` : "",
     };
   };
 
@@ -322,8 +336,8 @@ export const enqueueGameRelease = async (
       `api/games?q=${query}&limit=60`
     );
     archiveGameId =
-      findArchiveGame(result.games ?? [], game?.title ?? release.title)?.id ??
-      "";
+      matchArchiveGame(result.games ?? [], game?.title ?? release.title)?.game
+        .id ?? "";
   }
   if (!archiveGameId) return { ok: false, error: "missing_archive_game" };
 
@@ -352,10 +366,19 @@ export const enqueueGameRelease = async (
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "download failed";
-    if (message.includes("already has an active download request")) {
+    const code = error instanceof GameArchiveApiError ? error.code : null;
+    if (
+      code === "already_queued" ||
+      message.includes(GAME_ARCHIVE_ERROR_MESSAGES.alreadyQueued)
+    ) {
       return { ok: false, error: "already_queued" };
     }
-    if (message.includes("not available") || message.includes("503")) {
+    if (
+      code === "queue_unavailable" ||
+      (error instanceof GameArchiveApiError && error.status === 503) ||
+      message.includes(GAME_ARCHIVE_ERROR_MESSAGES.notAvailable) ||
+      message.includes("503")
+    ) {
       return { ok: false, error: "queue_unavailable" };
     }
     logger.warn("Game Archive release download failed", {
@@ -366,15 +389,65 @@ export const enqueueGameRelease = async (
   }
 };
 
-export const getGameArchiveDownloadState = async (jobId: number) => {
+export interface GameArchiveDownloadState {
+  job_id: number;
+  state: string;
+  error: string;
+}
+
+export const getGameArchiveDownloadState = async (
+  requestId?: number,
+  jobId?: number
+): Promise<GameArchiveDownloadState | null> => {
   const config = getConfig();
   if (!config) return null;
 
-  await fetchJson(config, "api/downloads/sync", { method: "POST" });
-  const rows = await fetchJson<
-    Array<{ job_id: number; state: string; error: string }>
-  >(config, "api/downloads?limit=500");
+  if (requestId) {
+    try {
+      return await fetchJson<GameArchiveDownloadState>(
+        config,
+        `api/downloads/${requestId}`
+      );
+    } catch (error) {
+      if (!(error instanceof GameArchiveApiError && error.status === 404)) {
+        throw error;
+      }
+    }
+  }
+
+  if (!jobId) return null;
+  // Legacy fallback for servers without a by-id read endpoint.
+  await fetchJson(config, "api/downloads/sync?limit=500", { method: "POST" });
+  const rows = await fetchJson<GameArchiveDownloadState[]>(
+    config,
+    "api/downloads?limit=500"
+  );
   return rows.find((row) => row.job_id === jobId) ?? null;
+};
+
+export const getGameArchiveDownloadRecord = async (
+  requestId: number
+): Promise<GameArchiveDownloadState | null> => {
+  const config = getConfig();
+  if (!config) return null;
+
+  return fetchJson<GameArchiveDownloadState>(
+    config,
+    `api/downloads/${requestId}?persisted=true`
+  );
+};
+
+export const syncGameArchiveDownloads = async (): Promise<boolean> => {
+  const config = getConfig();
+  if (!config) return false;
+
+  try {
+    await fetchJson(config, "api/downloads/sync?limit=500", { method: "POST" });
+    return true;
+  } catch (error) {
+    logger.warn("Failed to sync Game Archive downloads", error);
+    return false;
+  }
 };
 
 export const cancelGameArchiveDownload = async (requestId: number) => {

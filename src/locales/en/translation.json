@@ -1204,6 +1204,7 @@
     "release_download_queue_unavailable": "Game Archive download queue is unavailable.",
     "release_download_missing_identity": "Sync this game from Game Archive before downloading its releases.",
     "release_download_failed": "Could not queue this release for download.",
+    "release_download_conflict": "Another download for this game is in progress. Finish or cancel it first.",
     "release_set_executable": "Set executable",
     "release_setting_executable": "Choosing executable...",
     "release_set_executable_failed": "Could not set the executable for this release.",

@@ -11,6 +11,10 @@ import type {
   UserDetails,
 } from "@types";
 
+import { logger } from "../logger";
+
+import { mapWithConcurrency } from "./map-with-concurrency";
+
 const CLOUD_SAVE_API_PATH = "/profile/cloud-saves";
 const CLOUD_SAVE_ROOT = "hydra-cloud-saves/";
 const SUBSCRIPTION_EXPIRY = "9999-12-31T23:59:59.999Z";
@@ -45,9 +49,21 @@ const getWebDavConfig = (): WebDavConfig | null => {
   const rawUrl = process.env.HYDRA_CLOUD_SAVE_WEBDAV_URL?.trim();
   if (!rawUrl) return null;
 
-  const url = new URL(rawUrl);
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    logger.warn("Ignoring invalid HYDRA_CLOUD_SAVE_WEBDAV_URL");
+    return null;
+  }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("HYDRA_CLOUD_SAVE_WEBDAV_URL must use http or https");
+    logger.warn("HYDRA_CLOUD_SAVE_WEBDAV_URL must use http or https");
+    return null;
+  }
+  if (url.protocol === "http:") {
+    logger.warn(
+      "HYDRA_CLOUD_SAVE_WEBDAV_URL uses plain http; credentials and save data are not encrypted in transit"
+    );
   }
 
   const username = process.env.HYDRA_CLOUD_SAVE_WEBDAV_USERNAME ?? "";
@@ -61,6 +77,9 @@ const getWebDavConfig = (): WebDavConfig | null => {
 };
 
 export const isLocalCloudSaveEnabled = () => getWebDavConfig() !== null;
+
+export const getLocalCloudSaveAuthorization = (): string | null =>
+  getWebDavConfig()?.authorization ?? null;
 
 export const getLocalCloudSaveUser = (): UserDetails | null => {
   if (!isLocalCloudSaveEnabled()) return null;
@@ -95,8 +114,17 @@ const statePath = (shop: string, objectId: string) =>
 const snapshotPath = (snapshotId: string) =>
   `${CLOUD_SAVE_ROOT}snapshots/${encodeURIComponent(snapshotId)}.json`;
 
-const pendingPath = (pendingSnapshotId: string) =>
-  `${CLOUD_SAVE_ROOT}pending/${encodeURIComponent(pendingSnapshotId)}.json`;
+const versionedSnapshotPath = (snapshotId: string, version: number) =>
+  `${CLOUD_SAVE_ROOT}snapshots/${encodeURIComponent(snapshotId)}/v${version}.json`;
+
+const indexKey = (shop: string, objectId: string) =>
+  `${encodeURIComponent(shop)}/${encodeURIComponent(objectId)}`;
+
+const indexPath = (shop: string, objectId: string) =>
+  `${CLOUD_SAVE_ROOT}index/${indexKey(shop, objectId)}.json`;
+
+const pendingPath = (shop: string, objectId: string) =>
+  `${CLOUD_SAVE_ROOT}pending/${indexKey(shop, objectId)}.json`;
 
 const blobPath = (shop: string, objectId: string, hash: string) =>
   `${CLOUD_SAVE_ROOT}blobs/${encodeURIComponent(shop)}/${encodeURIComponent(objectId)}/${hash}`;
@@ -200,7 +228,10 @@ const prepareSnapshot = async (
     config,
     `${CLOUD_SAVE_ROOT}blobs/${encodeURIComponent(request.shop)}/${encodeURIComponent(request.objectId)}/`
   );
-  await ensureCollection(config, `${CLOUD_SAVE_ROOT}pending/`);
+  await ensureCollection(
+    config,
+    `${CLOUD_SAVE_ROOT}pending/${encodeURIComponent(request.shop)}/`
+  );
 
   const files: PrepareSnapshotFile[] = request.files.map((file) => {
     const key = JSON.stringify([
@@ -242,7 +273,7 @@ const prepareSnapshot = async (
     pendingSnapshotId,
     createdAt: new Date().toISOString(),
   };
-  await putJson(config, pendingPath(pendingSnapshotId), pending);
+  await putJson(config, pendingPath(request.shop, request.objectId), pending);
 
   return {
     pendingSnapshotId,
@@ -251,30 +282,62 @@ const prepareSnapshot = async (
   };
 };
 
+const verifyPendingBlobs = async (
+  config: WebDavConfig,
+  pending: PendingSnapshot
+) => {
+  await mapWithConcurrency(pending.files, 8, async (file) => {
+    const response = await requestWebDav(
+      config,
+      blobPath(pending.shop, pending.objectId, file.hash),
+      { method: "HEAD" },
+      [404]
+    );
+    if (response.status === 404) {
+      throw new Error(`cloud_save_blob_missing:${file.hash}`);
+    }
+    const contentLength = response.headers.get("content-length");
+    if (contentLength !== null && Number(contentLength) !== file.sizeBytes) {
+      throw new Error(`cloud_save_blob_size_mismatch:${file.hash}`);
+    }
+  });
+};
+
 const commitSnapshot = async (
   config: WebDavConfig,
   data: unknown
 ): Promise<CommitSnapshotResponse> => {
-  const pendingSnapshotId =
-    data && typeof data === "object"
-      ? (data as Record<string, unknown>).pendingSnapshotId
-      : undefined;
-  if (typeof pendingSnapshotId !== "string") {
+  const payload =
+    data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+  const pendingSnapshotId = payload?.pendingSnapshotId;
+  const shop = payload?.shop;
+  const objectId = payload?.objectId;
+  if (
+    typeof pendingSnapshotId !== "string" ||
+    typeof shop !== "string" ||
+    typeof objectId !== "string"
+  ) {
     throw new Error("Invalid local Cloud Save commit request");
   }
 
-  const pending = await readJson<PendingSnapshot>(
-    config,
-    pendingPath(pendingSnapshotId)
-  );
-  if (!pending) throw new Error("Local Cloud Save pending snapshot not found");
+  const pendingFile = pendingPath(shop, objectId);
+  const pending = await readJson<PendingSnapshot>(config, pendingFile);
+  if (
+    !pending ||
+    pending.pendingSnapshotId !== pendingSnapshotId ||
+    !Array.isArray(pending.files)
+  ) {
+    throw new Error("Local Cloud Save pending snapshot not found");
+  }
   if (pending.committed) return pending.committed;
+
+  await verifyPendingBlobs(config, pending);
 
   const state = await readJson<RemoteSnapshotSummary>(
     config,
     statePath(pending.shop, pending.objectId)
   );
-  const snapshotId = state?.id ?? pendingSnapshotId;
+  const snapshotId = state?.id ?? randomUUID();
   const version = (state?.version ?? 0) + 1;
   const totalSizeBytes = pending.files.reduce(
     (total, file) => total + file.sizeBytes,
@@ -311,12 +374,33 @@ const commitSnapshot = async (
   await ensureCollection(config, `${CLOUD_SAVE_ROOT}snapshots/`);
   await ensureCollection(
     config,
+    `${CLOUD_SAVE_ROOT}snapshots/${encodeURIComponent(snapshotId)}/`
+  );
+  await ensureCollection(
+    config,
+    `${CLOUD_SAVE_ROOT}index/${encodeURIComponent(pending.shop)}/`
+  );
+  await ensureCollection(
+    config,
     `${CLOUD_SAVE_ROOT}state/${encodeURIComponent(pending.shop)}/`
   );
+  await putJson(config, versionedSnapshotPath(snapshotId, version), manifest);
   await putJson(config, snapshotPath(snapshotId), manifest);
+  const index =
+    (await readJson<RemoteSnapshotSummary[]>(
+      config,
+      indexPath(pending.shop, pending.objectId)
+    )) ?? [];
+  const nextIndex = [
+    summary,
+    ...index.filter(
+      (entry) => !(entry.id === snapshotId && entry.version === version)
+    ),
+  ];
+  await putJson(config, indexPath(pending.shop, pending.objectId), nextIndex);
   await putJson(config, statePath(pending.shop, pending.objectId), summary);
   pending.committed = response;
-  await putJson(config, pendingPath(pendingSnapshotId), pending);
+  await putJson(config, pendingFile, pending);
   return response;
 };
 
@@ -367,6 +451,10 @@ const downloadUrls = async (
   }));
 };
 
+const deleteWebDavFile = async (config: WebDavConfig, path: string) => {
+  await requestWebDav(config, path, { method: "DELETE" }, [404]);
+};
+
 const deleteSnapshots = async (config: WebDavConfig, url: string) => {
   const request = new URL(url, "http://localhost");
   const game = getGameParams({
@@ -375,12 +463,48 @@ const deleteSnapshots = async (config: WebDavConfig, url: string) => {
   });
   if (!game) return null;
 
-  await requestWebDav(
+  const state = await readJson<RemoteSnapshotSummary>(
     config,
-    statePath(game.shop, game.objectId),
-    { method: "DELETE" },
-    [404]
+    statePath(game.shop, game.objectId)
   );
+  const index =
+    (await readJson<RemoteSnapshotSummary[]>(
+      config,
+      indexPath(game.shop, game.objectId)
+    )) ?? (state ? [state] : []);
+  const summaries = new Map<string, RemoteSnapshotSummary>();
+  for (const entry of state ? [state, ...index] : index) {
+    summaries.set(`${entry.id}:${entry.version}`, entry);
+  }
+
+  const blobs = new Set<string>();
+  for (const summary of summaries.values()) {
+    for (const path of [
+      versionedSnapshotPath(summary.id, summary.version),
+      snapshotPath(summary.id),
+    ]) {
+      const manifest = await readJson<RestoreManifestResponse>(config, path);
+      for (const file of manifest?.files ?? []) blobs.add(file.hash);
+    }
+  }
+
+  for (const summary of summaries.values()) {
+    await deleteWebDavFile(
+      config,
+      versionedSnapshotPath(summary.id, summary.version)
+    );
+  }
+  for (const snapshotId of new Set(
+    [...summaries.values()].map((summary) => summary.id)
+  )) {
+    await deleteWebDavFile(config, snapshotPath(snapshotId));
+  }
+  for (const hash of blobs) {
+    await deleteWebDavFile(config, blobPath(game.shop, game.objectId, hash));
+  }
+  await deleteWebDavFile(config, statePath(game.shop, game.objectId));
+  await deleteWebDavFile(config, indexPath(game.shop, game.objectId));
+  await deleteWebDavFile(config, pendingPath(game.shop, game.objectId));
   return null;
 };
 

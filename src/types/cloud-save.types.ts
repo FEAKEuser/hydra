@@ -785,6 +785,8 @@ export interface PrepareSnapshotResponse {
 
 export interface CommitSnapshotRequest {
   pendingSnapshotId: string;
+  shop?: GameShop;
+  objectId?: string;
 }
 
 export interface CloudSaveUploadProgress {

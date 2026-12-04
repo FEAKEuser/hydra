@@ -41,6 +41,7 @@ import {
 import { DiscSelectionModal } from "../modals/disc-selection-modal";
 import { EpicCloudSaveConflictModal } from "../modals/epic-cloud-save-conflict-modal";
 import { CustomGameReleasesModal } from "../modals/custom-game-releases-modal";
+import { getReleaseDownloadErrorKey } from "../release-download-error";
 
 import "./hero-panel-actions.scss";
 import { useEffect } from "react";
@@ -53,22 +54,6 @@ import {
   getEpicMemberDownload,
   getOfficialStoreMembers,
 } from "@shared";
-
-const getReleaseDownloadErrorKey = (error?: string) => {
-  switch (error) {
-    case "not_configured":
-      return "release_download_not_configured";
-    case "already_queued":
-      return "release_download_already_queued";
-    case "queue_unavailable":
-      return "release_download_queue_unavailable";
-    case "unknown_release":
-    case "missing_archive_game":
-      return "release_download_missing_identity";
-    default:
-      return "release_download_failed";
-  }
-};
 
 export function HeroPanelActions() {
   const [toggleLibraryGameDisabled, setToggleLibraryGameDisabled] =

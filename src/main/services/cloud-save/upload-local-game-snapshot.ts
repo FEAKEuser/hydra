@@ -13,12 +13,17 @@ import type {
 import { NativeAddon } from "../native-addon";
 import { buildLocalGameSnapshotContext } from "./build-local-game-snapshot";
 import { cloudSaveFileKey } from "./cloud-save-contract";
+import {
+  getLocalCloudSaveAuthorization,
+  isLocalCloudSaveEnabled,
+} from "./local-cloud-save";
 import { buildPrepareSnapshotPayload } from "./prepare-snapshot-payload";
 import {
   groupUploadsByHash,
   validatePrepareResponse,
 } from "./upload-local-game-snapshot-helpers";
 import { assertCloudSaveUploadWithinLimits } from "./upload-limits";
+import { uploadWebDavBlob } from "./webdav-blob-transfer";
 
 type ProgressCallback = (progress: CloudSaveUploadProgress) => void;
 
@@ -149,6 +154,10 @@ export const uploadLocalGameSnapshot = async (
     file.status === "upload" && source ? [{ file, source }] : []
   );
   const uploadJobs = [...groupUploadsByHash(uploadItems).values()];
+  const useWebDavBlobs = isLocalCloudSaveEnabled();
+  const webDavAuthorization = useWebDavBlobs
+    ? getLocalCloudSaveAuthorization()
+    : null;
   const activeFiles = new Map<number, string>();
   let nextUploadIndex = 0;
   let hasFailed = false;
@@ -166,12 +175,22 @@ export const uploadLocalGameSnapshot = async (
       emitCurrentProgress();
 
       try {
-        await NativeAddon.uploadLocalSaveBlob(
-          source.absolutePath,
-          file.uploadUrl,
-          file.requiredHeaders["Content-Length"],
-          file.requiredHeaders["x-amz-checksum-sha256"]
-        );
+        if (useWebDavBlobs) {
+          await uploadWebDavBlob(
+            source.absolutePath,
+            file.uploadUrl,
+            file.requiredHeaders["Content-Length"],
+            file.requiredHeaders["x-amz-checksum-sha256"],
+            webDavAuthorization
+          );
+        } else {
+          await NativeAddon.uploadLocalSaveBlob(
+            source.absolutePath,
+            file.uploadUrl,
+            file.requiredHeaders["Content-Length"],
+            file.requiredHeaders["x-amz-checksum-sha256"]
+          );
+        }
       } catch (error) {
         hasFailed = true;
         activeFiles.delete(uploadIndex);
