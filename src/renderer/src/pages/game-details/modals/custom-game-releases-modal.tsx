@@ -174,7 +174,10 @@ export function CustomGameReleasesModal({
     setIsSyncing(true);
     setSyncError(null);
     try {
-      const result = await window.electron.syncGameArchiveReleases();
+      const result = await window.electron.syncGameArchiveReleasesForGame(
+        shop,
+        objectId
+      );
       if (!result.enabled) {
         setSyncError("disabled");
         return;

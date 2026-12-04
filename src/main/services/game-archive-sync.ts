@@ -304,9 +304,17 @@ export const syncGameArchiveReleases =
       };
     }
 
-    const customGames = (await gamesSublevel.iterator().all())
+    // Store libraries can hold thousands of games; only custom games and
+    // store games that already opted into releases sync in the background.
+    const releaseKeys = new Set(
+      (await gameReleasesSublevel.iterator().all()).map(([key]) => key)
+    );
+    const syncableGames = (await gamesSublevel.iterator().all())
       .map(([key, game]) => ({ key, game }))
-      .filter(({ game }) => game.shop === "custom" && !game.isDeleted);
+      .filter(
+        ({ key, game }) =>
+          !game.isDeleted && (game.shop === "custom" || releaseKeys.has(key))
+      );
 
     let matched = 0;
     let updated = 0;
@@ -315,7 +323,7 @@ export const syncGameArchiveReleases =
     let failed = 0;
     let firstError = "";
 
-    for (const { key, game } of customGames) {
+    for (const { key, game } of syncableGames) {
       try {
         const result = await syncGame(config, game, key);
         if (!result) {
@@ -353,6 +361,67 @@ export const syncGameArchiveReleases =
       error: failed > 0 ? `${failed} game(s) failed: ${firstError}` : "",
     };
   };
+
+export const syncGameArchiveReleasesForGame = async (
+  shop: GameShop,
+  objectId: string
+): Promise<GameArchiveSyncResult> => {
+  const config = getConfig();
+  if (!config) {
+    return {
+      enabled: false,
+      matched: 0,
+      updated: 0,
+      unmatched: 0,
+      releaseCount: 0,
+      error: "",
+    };
+  }
+
+  const key = levelKeys.game(shop, objectId);
+  const game = await gamesSublevel.get(key).catch(() => undefined);
+  if (!game || game.isDeleted) {
+    return {
+      enabled: true,
+      matched: 0,
+      updated: 0,
+      unmatched: 1,
+      releaseCount: 0,
+      error: "",
+    };
+  }
+
+  try {
+    const result = await syncGame(config, game, key);
+    if (!result) {
+      return {
+        enabled: true,
+        matched: 0,
+        updated: 0,
+        unmatched: 1,
+        releaseCount: 0,
+        error: "",
+      };
+    }
+    return {
+      enabled: true,
+      matched: 1,
+      updated: result.updated ? 1 : 0,
+      unmatched: 0,
+      releaseCount: result.releases.length,
+      error: "",
+    };
+  } catch (error) {
+    return {
+      enabled: true,
+      matched: 0,
+      updated: 0,
+      unmatched: 0,
+      releaseCount: 0,
+      error: error instanceof Error ? error.message : "sync failed",
+    };
+  }
+};
 
 export const enqueueGameRelease = async (
   shop: GameShop,

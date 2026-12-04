@@ -163,8 +163,11 @@ export function HeroPanelActions() {
     };
   }, [shop, objectId, invalidateLaunch]);
 
+  const supportsReleases =
+    game?.shop === "custom" || game?.shop === "steam" || game?.shop === "epic";
+
   useEffect(() => {
-    if (game?.shop !== "custom" || !game.objectId) {
+    if (!supportsReleases || !game.objectId) {
       setSelectedRelease(null);
       setReleaseExecutablePaths({});
       return;
@@ -210,7 +213,7 @@ export function HeroPanelActions() {
       );
       stopExecutableUpdated?.();
     };
-  }, [game?.shop, game?.objectId]);
+  }, [supportsReleases, game?.shop, game?.objectId]);
 
   useEffect(() => {
     const onOpenDiscSelection = (event: Event) => {
@@ -413,7 +416,7 @@ export function HeroPanelActions() {
       return;
     }
 
-    if (game.shop === "custom" && selectedRelease) {
+    if (selectedRelease && supportsReleases) {
       const releaseExecutablePath = releaseExecutablePaths[selectedRelease.id];
       if (releaseExecutablePath) {
         await launchMember({ ...game, executablePath: releaseExecutablePath });
@@ -471,7 +474,11 @@ export function HeroPanelActions() {
       );
   };
   const downloadSelectedRelease = async () => {
-    if (!game || game.shop !== "custom") {
+    if (!game) {
+      setShowRepacksModal(true);
+      return;
+    }
+    if (!supportsReleases) {
       setShowRepacksModal(true);
       return;
     }
@@ -822,7 +829,7 @@ export function HeroPanelActions() {
     }
 
     const hasReleaseExecutable =
-      game?.shop === "custom" && selectedRelease
+      supportsReleases && selectedRelease
         ? !!releaseExecutablePaths[selectedRelease.id]
         : false;
 
@@ -843,8 +850,7 @@ export function HeroPanelActions() {
     const finishedDownloadAction = finishedDownloadButton();
     if (finishedDownloadAction) return finishedDownloadAction;
 
-    const hasReleaseDownload =
-      game?.shop === "custom" && selectedRelease !== null;
+    const hasReleaseDownload = supportsReleases && selectedRelease !== null;
 
     return (
       <Button
@@ -949,7 +955,7 @@ export function HeroPanelActions() {
           </Button>
         )}
 
-        {game.shop === "custom" && (
+        {supportsReleases && (
           <Button
             onClick={() => setShowReleasesModal(true)}
             theme="outline"
@@ -980,7 +986,7 @@ export function HeroPanelActions() {
           {t("options")}
         </Button>
 
-        {game.shop === "custom" && (
+        {supportsReleases && (
           <CustomGameReleasesModal
             visible={showReleasesModal}
             shop={game.shop}
