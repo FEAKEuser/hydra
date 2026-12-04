@@ -28,6 +28,14 @@ const buildArchiveForm = (preferences?: {
   token: preferences?.gameArchiveApiToken ?? "",
 });
 
+const buildPanSouForm = (preferences?: {
+  pansouApiUrl?: string;
+  pansouApiToken?: string;
+}) => ({
+  url: preferences?.pansouApiUrl ?? "",
+  token: preferences?.pansouApiToken ?? "",
+});
+
 const resultMessageKey = (result: RemoteProbeResult) => {
   if (result.ok) return "remote_connected";
   switch (result.error) {
@@ -53,6 +61,9 @@ export function SettingsRemoteServices() {
   const [archive, setArchive] = useState(() =>
     buildArchiveForm(preferences ?? undefined)
   );
+  const [pansou, setPansou] = useState(() =>
+    buildPanSouForm(preferences ?? undefined)
+  );
   const [webdavResult, setWebdavResult] = useState<RemoteProbeResult | null>(
     null
   );
@@ -64,6 +75,7 @@ export function SettingsRemoteServices() {
   useEffect(() => {
     setWebdav(buildWebdavForm(preferences ?? undefined));
     setArchive(buildArchiveForm(preferences ?? undefined));
+    setPansou(buildPanSouForm(preferences ?? undefined));
   }, [preferences]);
 
   const saveWebdav = () => {
@@ -81,6 +93,13 @@ export function SettingsRemoteServices() {
       gameArchiveApiToken: archive.token,
     });
     setArchiveResult(null);
+  };
+
+  const savePanSou = () => {
+    updateUserPreferences({
+      pansouApiUrl: pansou.url.trim(),
+      pansouApiToken: pansou.token,
+    });
   };
 
   const testWebdav = async () => {
@@ -216,6 +235,36 @@ export function SettingsRemoteServices() {
               : t("test_connection")}
           </Button>
           {renderResult(archiveResult)}
+        </div>
+      </div>
+
+      <div className="settings-context-panel__group">
+        <h3>{t("pansou_settings_title")}</h3>
+        <p>{t("pansou_settings_description")}</p>
+        <TextField
+          label={t("pansou_api_url")}
+          value={pansou.url}
+          placeholder="http://127.0.0.1:8888/"
+          onChange={(event) =>
+            setPansou((current) => ({ ...current, url: event.target.value }))
+          }
+        />
+        <TextField
+          label={t("pansou_api_token")}
+          type="password"
+          value={pansou.token}
+          autoComplete="off"
+          onChange={(event) =>
+            setPansou((current) => ({
+              ...current,
+              token: event.target.value,
+            }))
+          }
+        />
+        <div className="settings-remote-services__actions">
+          <Button theme="outline" onClick={savePanSou}>
+            {t("save")}
+          </Button>
         </div>
       </div>
 

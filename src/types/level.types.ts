@@ -215,6 +215,8 @@ export interface UserPreferences {
   webdavPassword?: string;
   gameArchiveApiUrl?: string;
   gameArchiveApiToken?: string;
+  pansouApiUrl?: string;
+  pansouApiToken?: string;
   downloadDirectories?: DownloadDirectoryPreference[];
   optionalDownloadsPaths?: string[];
   ggDealsApiKey?: string | null;
