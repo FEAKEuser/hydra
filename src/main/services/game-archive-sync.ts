@@ -18,10 +18,8 @@ import {
   levelKeys,
 } from "@main/level";
 
-import {
-  matchArchiveGame,
-  type GameArchiveListItem,
-} from "./game-archive-match";
+import { matchArchiveGame, type GameArchiveListItem } from "./game-archive-match";
+import { updateGameRecord } from "./game-record-updater";
 
 const EDITIONS = [
   "base",
@@ -191,7 +189,7 @@ const toRelease = (release: GameArchiveRelease): GameRelease => ({
 
 const syncGame = async (
   config: GameArchiveConfig,
-  game: { title: string },
+  game: { title: string; updateAvailable?: boolean },
   key: string
 ) => {
   const query = encodeURIComponent(game.title);
@@ -244,6 +242,19 @@ const syncGame = async (
     await gameReleaseSelectionsSublevel.del(key);
   }
 
+  const selectedRelease =
+    releases.find((release) => release.id === nextSelection) ?? null;
+  const latestRelease =
+    releases.find((release) => release.status === "latest") ?? null;
+  const updateAvailable = Boolean(
+    selectedRelease?.status === "superseded" &&
+    latestRelease &&
+    latestRelease.id !== selectedRelease.id
+  );
+  if ((game.updateAvailable ?? false) !== updateAvailable) {
+    await updateGameRecord(key, () => ({ updateAvailable }));
+  }
+
   return { archiveGame, releases, updated: changed };
 };
 
@@ -274,7 +285,7 @@ export const syncGameArchiveReleases =
 
     for (const { key, game } of customGames) {
       try {
-        const result = await syncGame(config, { title: game.title }, key);
+        const result = await syncGame(config, game, key);
         if (!result) {
           unmatched += 1;
           continue;

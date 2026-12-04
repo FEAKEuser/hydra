@@ -2599,6 +2599,7 @@
   },
   "library": {
     "library": "Library",
+    "update_available_badge": "Update available",
     "hidden_games": "Concealed games",
     "hidden_from_others_tooltip": "Only you can see this game on your profile and in your library.",
     "hidden_game_tooltip": "This game can only be seen in Concealed games.",

@@ -139,6 +139,7 @@ export function HeroPanelActions() {
   } | null>(null);
 
   const { t } = useTranslation("game_details");
+  const { t: tLibrary } = useTranslation("library");
   // The game files are being written while a PS4 PKG is extracted or applied.
   const isPs4PkgJobRunning = useAppSelector((state) => {
     const job = state.ps4PkgJob.job;
@@ -951,6 +952,11 @@ export function HeroPanelActions() {
           >
             <VersionsIcon />
             {t("releases")}
+            {game.updateAvailable && (
+              <span className="hero-panel-actions__update-badge">
+                {tLibrary("update_available_badge")}
+              </span>
+            )}
           </Button>
         )}
 

@@ -1174,6 +1174,7 @@
   "library": {
     "imported_from_steam": "从关联到此个人资料的 Steam 库中导入。",
     "library": "Library",
+    "update_available_badge": "有新版本",
     "hidden_games": "隐匿游戏",
     "hidden_from_others_tooltip": "只有你能在个人资料和游戏库中看到此游戏。",
     "hidden_game_tooltip": "只有你能在“隐匿游戏”中看到此游戏。",

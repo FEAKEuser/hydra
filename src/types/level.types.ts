@@ -106,6 +106,8 @@ export interface Game extends LibraryCatalogueMetadata {
   automaticCloudSync?: boolean;
   hasManuallyUpdatedPlaytime?: boolean;
   newDownloadOptionsCount?: number;
+  /** The selected release was superseded and a newer latest release exists. */
+  updateAvailable?: boolean;
   installedSizeInBytes?: number | null;
   installerSizeInBytes?: number | null;
   steamShortcutAppId?: number;

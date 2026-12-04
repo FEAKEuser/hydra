@@ -428,6 +428,26 @@ describe("visibility and playtime badge layout", () => {
     );
     dom.window.close();
   });
+  it("shows the update badge unless game badges are hidden", () => {
+    const visible = renderCard(layouts[0], { updateAvailable: true });
+    assert.match(
+      visible.window.document.body.innerHTML,
+      /update_available_badge/
+    );
+    visible.window.close();
+
+    const hidden = renderCard(
+      layouts[0],
+      { updateAvailable: true },
+      { hideLibraryGameBadges: true }
+    );
+    assert.doesNotMatch(
+      hidden.window.document.body.innerHTML,
+      /update_available_badge/
+    );
+    hidden.window.close();
+  });
+
   for (const layout of layouts) {
     it(`${layout.component} keeps playtime visible when no visibility badge is needed`, () => {
       const dom = renderCard(layout);

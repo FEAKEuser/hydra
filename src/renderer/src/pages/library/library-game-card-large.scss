@@ -219,6 +219,21 @@
     margin-left: auto;
   }
 
+  &__update-badge {
+    background: globals.$warning-color;
+    color: #1b1500;
+    border-radius: 4px;
+    padding: 0 10px;
+    height: 28px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    font-size: globals.$tiny-font-size;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
   &__installed-badge {
     background: rgba(0, 0, 0, 0.4);
     backdrop-filter: blur(8px);
