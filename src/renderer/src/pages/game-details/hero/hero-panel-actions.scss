@@ -15,6 +15,17 @@
     }
   }
 
+  &__update-badge {
+    background: globals.$warning-color;
+    color: #1b1500;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: globals.$tiny-font-size;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
   &__container {
     display: flex;
     gap: calc(globals.$spacing-unit * 2);

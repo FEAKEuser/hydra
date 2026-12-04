@@ -136,6 +136,12 @@ export const loadState = async () => {
   void syncGameArchiveReleases().catch((error) => {
     logger.warn("Game Archive release sync on startup failed", error);
   });
+  const gameArchiveSyncTimer = setInterval(() => {
+    void syncGameArchiveReleases().catch((error) => {
+      logger.warn("Game Archive periodic release sync failed", error);
+    });
+  }, 30 * 60 * 1000);
+  gameArchiveSyncTimer.unref?.();
 
   await HydraApi.setupApi().then(async () => {
     void ScreenshotInputService.refreshFeatureFlag();

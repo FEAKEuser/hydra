@@ -157,6 +157,17 @@
     }
   }
 
+  &__update-badge {
+    background: globals.$warning-color;
+    color: #1b1500;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: globals.$tiny-font-size;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
   &__classics-badges {
     display: flex;
     align-items: center;

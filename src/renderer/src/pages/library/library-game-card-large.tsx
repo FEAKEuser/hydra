@@ -465,6 +465,11 @@ export const LibraryGameCardLarge = memo(function LibraryGameCardLarge({
               isHiddenFromOthers={game.isHiddenFromOthers}
               isConcealed={game.isConcealed}
             />
+            {!hideBadges && game.updateAvailable && (
+              <span className="library-game-card-large__update-badge">
+                {t("update_available_badge")}
+              </span>
+            )}
             {!hideBadges && (
               <div className="library-game-card-large__playtime">
                 {game.hasManuallyUpdatedPlaytime ? (
