@@ -1,0 +1,56 @@
+.game-releases-settings-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 6);
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: calc(var(--spacing-unit) * 6);
+}
+
+.game-releases-settings-tab__section {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 4);
+  width: 100%;
+  min-height: 0;
+}
+
+.game-releases-settings-tab__list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 2);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: calc(var(--spacing-unit) * 2);
+}
+
+.game-releases-settings-tab__release {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.game-releases-settings-tab__title {
+  font-weight: 600;
+}
+
+.game-releases-settings-tab__meta {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.game-releases-settings-tab__message {
+  color: var(--text);
+}
+
+.game-releases-settings-tab__actions {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing-unit) * 4);
+}
