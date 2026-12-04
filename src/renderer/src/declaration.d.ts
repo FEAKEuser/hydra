@@ -16,6 +16,7 @@ import type {
   UserPreferences,
   RemoteServiceProbePayload,
   RemoteProbeResult,
+  RemoteSnapshotSummary,
   PanSouSearchResult,
   ScreenshotInputStatus,
   StartGameDownloadPayload,
@@ -648,6 +649,10 @@ declare global {
       shop: GameShop,
       objectId: string
     ) => Promise<GameArchiveSyncResult>;
+    restorePreviousCloudSaveVersion: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<RemoteSnapshotSummary>;
     downloadGameRelease: (
       shop: GameShop,
       objectId: string,

@@ -5,6 +5,7 @@ import {
   CloudArrowDownIcon,
   CloudArrowUpIcon,
   CloudIcon,
+  ClockCounterClockwiseIcon,
   FolderOpenIcon,
   MonitorIcon,
   WarningCircleIcon,
@@ -70,6 +71,8 @@ export interface CloudSavePanelProps {
   onSelectExecutable: () => void;
   onAutomaticSyncChange: (enabled: boolean) => Promise<void>;
   onResolveConflict: (resolution: CloudSaveConflictResolution) => void;
+  canRestorePreviousVersion: boolean;
+  onRestorePreviousVersion: () => void;
 }
 
 interface CloudSaveModalProps extends Omit<CloudSavePanelProps, "active"> {
@@ -249,6 +252,8 @@ export function CloudSavePanel({
   onSelectExecutable,
   onAutomaticSyncChange,
   onResolveConflict,
+  canRestorePreviousVersion,
+  onRestorePreviousVersion,
 }: Readonly<CloudSavePanelProps>) {
   const { t } = useTranslation("game_details");
   const { formatDateTime } = useDate();
@@ -697,6 +702,16 @@ export function CloudSavePanel({
               }`}
             >
               {syncAction}
+              {canRestorePreviousVersion && (
+                <Button
+                  className="cloud-save-v2__sync-button"
+                  onClick={onRestorePreviousVersion}
+                  disabled={isLoading || isSyncing || isGameRunning}
+                >
+                  <ClockCounterClockwiseIcon size={20} />
+                  <span>{t("cloud_save_v2_restore_previous")}</span>
+                </Button>
+              )}
             </div>
           </article>
         </section>
