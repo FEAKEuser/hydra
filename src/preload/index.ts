@@ -14,6 +14,7 @@ import type {
   RemoteServiceProbePayload,
   RemoteProbeResult,
   RemoteSnapshotSummary,
+  PanSouSearchResult,
   ScreenshotInputStatus,
   AppUpdaterEvent,
   StartGameDownloadPayload,
@@ -1038,6 +1039,8 @@ contextBridge.exposeInMainWorld("electron", {
       "testRemoteServiceConnection",
       payload
     ) as Promise<RemoteProbeResult>,
+  searchPansou: (query: string) =>
+    ipcRenderer.invoke("searchPansou", query) as Promise<PanSouSearchResult>,
   onUserPreferencesUpdated: (
     cb: (preferences: UserPreferences | null) => void
   ) => {

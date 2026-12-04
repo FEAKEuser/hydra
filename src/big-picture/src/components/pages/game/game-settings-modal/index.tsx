@@ -41,6 +41,10 @@ import {
   shouldShowCloudSaveV2Tab,
   shouldShowLegacyCloudSaveTab,
 } from "./cloud-tab-visibility";
+import {
+  GameReleasesSettingsTab,
+  GAME_RELEASES_SETTINGS_PRIMARY_CONTROL_ID,
+} from "./releases-tab";
 
 type GameSettingsTabId =
   | "launch"
@@ -48,6 +52,7 @@ type GameSettingsTabId =
   | "hydra_cloud"
   | "hydra_cloud_legacy"
   | "compatibility"
+  | "releases"
   | "downloads"
   | "danger_zone";
 
@@ -56,6 +61,7 @@ const GAME_SETTINGS_TAB_FOCUS_IDS: Record<GameSettingsTabId, string> = {
   customization: GAME_CUSTOMIZATION_SETTINGS_PRIMARY_CONTROL_ID,
   hydra_cloud: GAME_CLOUD_V2_SETTINGS_PRIMARY_CONTROL_ID,
   hydra_cloud_legacy: GAME_CLOUD_SETTINGS_PRIMARY_CONTROL_ID,
+  releases: GAME_RELEASES_SETTINGS_PRIMARY_CONTROL_ID,
   downloads: GAME_DOWNLOADS_SETTINGS_PRIMARY_CONTROL_ID,
   danger_zone: GAME_DANGER_ZONE_PRIMARY_CONTROL_ID,
   compatibility: GAME_COMPATIBILITY_SETTINGS_PRIMARY_CONTROL_ID,
@@ -91,6 +97,7 @@ export function GameSettingsModal({
   const shouldShowCompatibilityTab =
     globalThis.window.electron.platform === "linux" || isDev;
   const shouldShowDownloadsTab = game.shop !== "custom";
+  const shouldShowReleasesTab = game.shop === "custom";
   const settingsLabel = t("settings", { ns: "header" });
 
   useEffect(() => {
@@ -126,6 +133,10 @@ export function GameSettingsModal({
     () => <GameDownloadsSettingsTab game={game} />,
     [game]
   );
+  const releasesContent = useMemo(
+    () => <GameReleasesSettingsTab game={game} />,
+    [game]
+  );
   const dangerContent = useMemo(
     () => (
       <GameDangerZoneSettingsTab
@@ -159,7 +170,8 @@ export function GameSettingsModal({
     const isUnavailableTab =
       (activeTabId === "hydra_cloud" && !shouldShowCloudV2Tab) ||
       (activeTabId === "hydra_cloud_legacy" && !shouldShowLegacyCloudTab) ||
-      (activeTabId === "downloads" && !shouldShowDownloadsTab);
+      (activeTabId === "downloads" && !shouldShowDownloadsTab) ||
+      (activeTabId === "releases" && !shouldShowReleasesTab);
 
     if (isUnavailableTab) {
       setActiveTabId("launch");
@@ -169,6 +181,7 @@ export function GameSettingsModal({
     shouldShowCloudV2Tab,
     shouldShowLegacyCloudTab,
     shouldShowDownloadsTab,
+    shouldShowReleasesTab,
   ]);
 
   const tabs = useMemo<SidebarModalTab<GameSettingsTabId>[]>(
@@ -214,6 +227,15 @@ export function GameSettingsModal({
             } satisfies SidebarModalTab<GameSettingsTabId>,
           ]
         : []),
+      ...(shouldShowReleasesTab
+        ? [
+            {
+              id: "releases",
+              label: t("releases"),
+              content: releasesContent,
+            } satisfies SidebarModalTab<GameSettingsTabId>,
+          ]
+        : []),
       ...(shouldShowDownloadsTab
         ? [
             {
@@ -237,10 +259,12 @@ export function GameSettingsModal({
       dangerContent,
       downloadContent,
       launchContent,
+      releasesContent,
       shouldShowCloudV2Tab,
       shouldShowLegacyCloudTab,
       shouldShowCompatibilityTab,
       shouldShowDownloadsTab,
+      shouldShowReleasesTab,
       t,
     ]
   );
