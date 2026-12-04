@@ -644,6 +644,10 @@ declare global {
       releaseId: string
     ) => Promise<string>;
     syncGameArchiveReleases: () => Promise<GameArchiveSyncResult>;
+    syncGameArchiveReleasesForGame: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<GameArchiveSyncResult>;
     downloadGameRelease: (
       shop: GameShop,
       objectId: string,

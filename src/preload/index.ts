@@ -1396,6 +1396,12 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "syncGameArchiveReleases"
     ) as Promise<GameArchiveSyncResult>,
+  syncGameArchiveReleasesForGame: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "syncGameArchiveReleasesForGame",
+      shop,
+      objectId
+    ) as Promise<GameArchiveSyncResult>,
   downloadGameRelease: (shop: GameShop, objectId: string, releaseId: string) =>
     ipcRenderer.invoke(
       "downloadGameRelease",
