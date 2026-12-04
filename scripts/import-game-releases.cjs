@@ -66,6 +66,8 @@ const normalizeRelease = (release) => {
   const id = pick(release, "id");
   const title = pick(release, "title");
   if (typeof id !== "string" || typeof title !== "string") return null;
+  const rawSha256 =
+    pick(release, "sha256") ?? pick(release, "sourceHash", "source_hash");
 
   return {
     id,
@@ -88,6 +90,10 @@ const normalizeRelease = (release) => {
       pick(release, "sizeBytes", "size_bytes") === undefined
         ? null
         : Number(pick(release, "sizeBytes", "size_bytes")),
+    sha256:
+      typeof rawSha256 === "string" && /^[a-f0-9]{64}$/i.test(rawSha256)
+        ? rawSha256.toLowerCase()
+        : null,
     mods: Array.isArray(release.mods) ? release.mods : [],
     tags: Array.isArray(release.tags) ? release.tags : [],
     languages: Array.isArray(release.languages) ? release.languages : [],

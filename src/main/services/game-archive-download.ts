@@ -10,6 +10,7 @@ import { defaultDownloadsPath } from "@main/constants";
 import {
   db,
   downloadsSublevel,
+  gameReleaseSelectionsSublevel,
   gameReleasesSublevel,
   gamesSublevel,
   levelKeys,
@@ -35,10 +36,13 @@ export const startGameArchiveDownload = async (
     gamesSublevel.get(gameKey).catch(() => undefined),
     gameReleasesSublevel.get(gameKey).catch(() => undefined),
     downloadsSublevel.get(gameKey).catch(() => undefined),
-    db.get<string, { downloadsPath?: string | null } | null>(
-      levelKeys.userPreferences,
-      { valueEncoding: "json" }
-    ),
+    db.get<
+      string,
+      {
+        downloadsPath?: string | null;
+        deleteArchiveFilesAfterExtractionByDefault?: boolean;
+      } | null
+    >(levelKeys.userPreferences, { valueEncoding: "json" }),
   ]);
   const release: GameRelease | undefined = releases?.find(
     (item) => item.id === releaseId
@@ -89,14 +93,16 @@ export const startGameArchiveDownload = async (
     queued: false,
     pinnedToHero: false,
     extracting: false,
-    automaticallyExtract: false,
-    automaticallyDeleteArchiveFiles: false,
+    automaticallyExtract: true,
+    automaticallyDeleteArchiveFiles:
+      preferences?.deleteArchiveFilesAfterExtractionByDefault ?? true,
     fileSize: release.sizeBytes,
     selectedFilesSize: release.sizeBytes,
     gameArchive: {
       gameId: release.gameId,
       releaseId: release.id,
       state: "queued",
+      sha256: release.sha256 ?? null,
     },
   };
 
@@ -104,6 +110,7 @@ export const startGameArchiveDownload = async (
 
   try {
     await DownloadOrchestrator.startPreparedDownload(download);
+    await gameReleaseSelectionsSublevel.put(gameKey, releaseId);
     return { ok: true };
   } catch (error) {
     logger.error("Failed to start Game Archive download", error);

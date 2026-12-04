@@ -1,4 +1,5 @@
 import { withDownloadActivation } from "./download-activation";
+import { verifyArchiveDownload } from "./archive-verification";
 import {
   configureRangeStateDirectory,
   getRangeDownloadedBytes,
@@ -903,6 +904,32 @@ export class DownloadManager {
             ? this.buildArchiveStatus(download, cached.state, cached.error)
             : null;
         }
+      }
+    }
+
+    if (state.state === "ready") {
+      const targetPath = download.folderName
+        ? path.join(download.downloadPath, download.folderName)
+        : download.downloadPath;
+      const verification = await verifyArchiveDownload({
+        targetPath,
+        expectedSizeBytes: download.fileSize,
+        expectedSha256: download.gameArchive.sha256 ?? null,
+      });
+      if (!isCurrent()) return null;
+      if (!verification.ok) {
+        logger.warn(
+          "[DownloadManager] Game Archive download verification failed",
+          verification
+        );
+        await this.handleRuntimeDownloadError(
+          downloadId,
+          new Error(
+            `Game Archive download verification failed: ${verification.reason}${verification.detail ? ` (${verification.detail})` : ""}`
+          ),
+          generation
+        );
+        return null;
       }
     }
 
