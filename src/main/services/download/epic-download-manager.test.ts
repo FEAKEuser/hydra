@@ -216,8 +216,12 @@ function fixture() {
     "@main/events/helpers/get-directory-size",
     "@main/helpers/download-error-handler",
     "@main/helpers/browser-user-agent",
+    "./archive-verification",
   ])
     modules[module] = {};
+  modules["./archive-verification"] = {
+    verifyArchiveDownload: async () => ({ ok: true }),
+  };
   modules["../game-archive-sync"] = {
     enqueueGameRelease: async () => ({ ok: false, error: "unexpected" }),
     getGameArchiveDownloadState: async () => null,

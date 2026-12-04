@@ -196,12 +196,19 @@ export function HeroPanelActions() {
 
     void loadReleases().catch(() => undefined);
     window.addEventListener("hydra:game-release-selected", onReleaseSelected);
+    const stopExecutableUpdated =
+      window.electron.onGameReleaseExecutableUpdated?.((shop, objectId) => {
+        if (shop === game.shop && objectId === game.objectId) {
+          void loadReleases();
+        }
+      });
     return () => {
       cancelled = true;
       window.removeEventListener(
         "hydra:game-release-selected",
         onReleaseSelected
       );
+      stopExecutableUpdated?.();
     };
   }, [game?.shop, game?.objectId]);
 

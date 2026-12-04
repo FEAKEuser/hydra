@@ -71,6 +71,8 @@ interface GameArchiveRelease {
   first_seen: string;
   last_seen: string;
   downloaded_at: string;
+  sha256?: string | null;
+  source_hash?: string;
 }
 
 interface GameArchiveDetail {
@@ -165,6 +167,17 @@ const fetchJson = async <T>(
   return (await response.json()) as T;
 };
 
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
+
+const releaseSha256 = (release: GameArchiveRelease) => {
+  for (const candidate of [release.sha256, release.source_hash]) {
+    if (typeof candidate === "string" && SHA256_PATTERN.test(candidate)) {
+      return candidate.toLowerCase();
+    }
+  }
+  return null;
+};
+
 const toRelease = (release: GameArchiveRelease): GameRelease => ({
   id: release.id,
   gameId: release.game_id,
@@ -178,6 +191,7 @@ const toRelease = (release: GameArchiveRelease): GameRelease => ({
   source: release.source,
   url: release.url,
   sizeBytes: typeof release.size_bytes === "number" ? release.size_bytes : null,
+  sha256: releaseSha256(release),
   mods: release.mods,
   tags: release.tags,
   languages: release.languages,
