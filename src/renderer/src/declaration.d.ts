@@ -16,6 +16,7 @@ import type {
   UserPreferences,
   RemoteServiceProbePayload,
   RemoteProbeResult,
+  PanSouSearchResult,
   ScreenshotInputStatus,
   StartGameDownloadPayload,
   RealDebridUser,
@@ -758,6 +759,7 @@ declare global {
     testRemoteServiceConnection: (
       payload: RemoteServiceProbePayload
     ) => Promise<RemoteProbeResult>;
+    searchPansou: (query: string) => Promise<PanSouSearchResult>;
     /* Emulators */
     getEmulatorConfigs: () => Promise<EmulatorConfigMap>;
     getRpcs3ConfigRootStatus: () => Promise<

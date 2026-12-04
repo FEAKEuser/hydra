@@ -4,6 +4,7 @@ import { db, levelKeys } from "@main/level";
 
 import { setLocalCloudSaveSettings } from "./cloud-save/local-cloud-save";
 import { setGameArchiveSettings } from "./game-archive-sync";
+import { setPanSouSettings } from "./pansou";
 import { buildRemoteServiceSettings } from "./remote-service-settings";
 
 export const applyRemoteServiceSettings = (
@@ -12,6 +13,7 @@ export const applyRemoteServiceSettings = (
   const settings = buildRemoteServiceSettings(preferences);
   setLocalCloudSaveSettings(settings.webdav);
   setGameArchiveSettings(settings.gameArchive);
+  setPanSouSettings(settings.panSou);
 };
 
 export const loadRemoteServiceSettings = async () => {

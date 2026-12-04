@@ -24,7 +24,18 @@ describe("Stored remote service settings", () => {
           url: "http://127.0.0.1:8780/",
           token: "token",
         },
+        panSou: null,
       }
+    );
+  });
+
+  it("maps the PanSou configuration", () => {
+    assert.deepEqual(
+      buildRemoteServiceSettings({
+        pansouApiUrl: "http://127.0.0.1:8888/",
+        pansouApiToken: "token",
+      }).panSou,
+      { url: "http://127.0.0.1:8888/", token: "token" }
     );
   });
 
@@ -34,11 +45,13 @@ describe("Stored remote service settings", () => {
       {
         webdav: { url: "https://dav/", username: "", password: "" },
         gameArchive: null,
+        panSou: null,
       }
     );
     assert.deepEqual(buildRemoteServiceSettings(null), {
       webdav: null,
       gameArchive: null,
+      panSou: null,
     });
   });
 });

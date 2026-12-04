@@ -8,6 +8,7 @@ import {
   PinSlashIcon,
   PlayIcon,
   PlusCircleIcon,
+  SearchIcon,
   VersionsIcon,
 } from "@primer/octicons-react";
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
@@ -41,6 +42,7 @@ import {
 import { DiscSelectionModal } from "../modals/disc-selection-modal";
 import { EpicCloudSaveConflictModal } from "../modals/epic-cloud-save-conflict-modal";
 import { CustomGameReleasesModal } from "../modals/custom-game-releases-modal";
+import { PanSouSearchModal } from "../modals/pansou-search-modal";
 import { getReleaseDownloadErrorKey } from "../release-download-error";
 
 import "./hero-panel-actions.scss";
@@ -106,6 +108,7 @@ export function HeroPanelActions() {
 
   const [showDiscSelectionModal, setShowDiscSelectionModal] = useState(false);
   const [showReleasesModal, setShowReleasesModal] = useState(false);
+  const [showPanSouModal, setShowPanSouModal] = useState(false);
   const [selectedRelease, setSelectedRelease] = useState<GameRelease | null>(
     null
   );
@@ -956,21 +959,32 @@ export function HeroPanelActions() {
         )}
 
         {supportsReleases && (
-          <Button
-            onClick={() => setShowReleasesModal(true)}
-            theme="outline"
-            disabled={deleting}
-            className="hero-panel-actions__action"
-            title={t("releases")}
-          >
-            <VersionsIcon />
-            {t("releases")}
-            {game.updateAvailable && (
-              <span className="hero-panel-actions__update-badge">
-                {tLibrary("update_available_badge")}
-              </span>
-            )}
-          </Button>
+          <>
+            <Button
+              onClick={() => setShowReleasesModal(true)}
+              theme="outline"
+              disabled={deleting}
+              className="hero-panel-actions__action"
+              title={t("releases")}
+            >
+              <VersionsIcon />
+              {t("releases")}
+              {game.updateAvailable && (
+                <span className="hero-panel-actions__update-badge">
+                  {tLibrary("update_available_badge")}
+                </span>
+              )}
+            </Button>
+            <Button
+              onClick={() => setShowPanSouModal(true)}
+              theme="outline"
+              disabled={deleting}
+              className="hero-panel-actions__action"
+            >
+              <SearchIcon />
+              {t("pansou_button")}
+            </Button>
+          </>
         )}
 
         <Button
@@ -987,12 +1001,19 @@ export function HeroPanelActions() {
         </Button>
 
         {supportsReleases && (
-          <CustomGameReleasesModal
-            visible={showReleasesModal}
-            shop={game.shop}
-            objectId={game.objectId}
-            onClose={() => setShowReleasesModal(false)}
-          />
+          <>
+            <CustomGameReleasesModal
+              visible={showReleasesModal}
+              shop={game.shop}
+              objectId={game.objectId}
+              onClose={() => setShowReleasesModal(false)}
+            />
+            <PanSouSearchModal
+              visible={showPanSouModal}
+              gameTitle={game.title}
+              onClose={() => setShowPanSouModal(false)}
+            />
+          </>
         )}
 
         {game.shop === "launchbox" && (
