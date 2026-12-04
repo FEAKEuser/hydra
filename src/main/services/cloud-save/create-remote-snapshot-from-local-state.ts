@@ -1,7 +1,6 @@
 import { HydraApi } from "@main/services/hydra-api";
 import type {
   CloudSaveUploadProgress,
-  CommitSnapshotRequest,
   CommitSnapshotResponse,
   GameShop,
   LocalGameSnapshotContext,
@@ -30,6 +29,7 @@ import {
   uploadLocalGameSnapshot,
   type PrepareLocalSnapshotOptions,
 } from "./upload-local-game-snapshot";
+import { buildCommitSnapshotRequest } from "./commit-snapshot-request";
 import { isLocalCloudSaveEnabled } from "./local-cloud-save";
 
 type ProgressCallback = (progress: CloudSaveUploadProgress) => void;
@@ -89,9 +89,12 @@ const commitPendingSnapshot = async (
   objectId: string
 ) => {
   let response: unknown;
-  const request: CommitSnapshotRequest = isLocalCloudSaveEnabled()
-    ? { pendingSnapshotId, shop, objectId }
-    : { pendingSnapshotId };
+  const request = buildCommitSnapshotRequest(
+    pendingSnapshotId,
+    shop,
+    objectId,
+    isLocalCloudSaveEnabled()
+  );
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       response = await HydraApi.post<unknown>(

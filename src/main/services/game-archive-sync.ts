@@ -417,7 +417,7 @@ export const getGameArchiveDownloadState = async (
 
   if (!jobId) return null;
   // Legacy fallback for servers without a by-id read endpoint.
-  await fetchJson(config, "api/downloads/sync", { method: "POST" });
+  await fetchJson(config, "api/downloads/sync?limit=500", { method: "POST" });
   const rows = await fetchJson<GameArchiveDownloadState[]>(
     config,
     "api/downloads?limit=500"
@@ -425,12 +425,24 @@ export const getGameArchiveDownloadState = async (
   return rows.find((row) => row.job_id === jobId) ?? null;
 };
 
+export const getGameArchiveDownloadRecord = async (
+  requestId: number
+): Promise<GameArchiveDownloadState | null> => {
+  const config = getConfig();
+  if (!config) return null;
+
+  return fetchJson<GameArchiveDownloadState>(
+    config,
+    `api/downloads/${requestId}?persisted=true`
+  );
+};
+
 export const syncGameArchiveDownloads = async (): Promise<boolean> => {
   const config = getConfig();
   if (!config) return false;
 
   try {
-    await fetchJson(config, "api/downloads/sync", { method: "POST" });
+    await fetchJson(config, "api/downloads/sync?limit=500", { method: "POST" });
     return true;
   } catch (error) {
     logger.warn("Failed to sync Game Archive downloads", error);

@@ -13,6 +13,8 @@ import { getEpicDownloadService } from "../epic/download";
 import {
   cancelGameArchiveDownload,
   enqueueGameRelease,
+  GameArchiveApiError,
+  getGameArchiveDownloadRecord,
   getGameArchiveDownloadState,
   syncGameArchiveDownloads,
 } from "../game-archive-sync";
@@ -856,6 +858,54 @@ export class DownloadManager {
       return null;
     }
 
+    if (state.state === "ready" && download.gameArchive.requestId) {
+      try {
+        // A ready job without verified files is persisted as failed by the
+        // server's sync; confirm the persisted row before completing.
+        await syncGameArchiveDownloads();
+        const persisted = await getGameArchiveDownloadRecord(
+          download.gameArchive.requestId
+        );
+        if (!isCurrent()) return null;
+        if (
+          persisted &&
+          (persisted.state === "failed" || persisted.state === "cancelled")
+        ) {
+          await this.handleRuntimeDownloadError(
+            downloadId,
+            new Error(
+              persisted.error || `Game Archive download ${persisted.state}`
+            ),
+            generation
+          );
+          return null;
+        }
+        if (persisted && persisted.state !== "ready") {
+          logger.warn(
+            "[DownloadManager] Game Archive sync did not reach this request; completing from the job state",
+            {
+              requestId: download.gameArchive.requestId,
+              state: persisted.state,
+            }
+          );
+        }
+      } catch (error) {
+        if (error instanceof GameArchiveApiError && error.status === 404) {
+          logger.warn(
+            "[DownloadManager] Game Archive download record disappeared; completing from the job state"
+          );
+        } else {
+          logger.warn(
+            "[DownloadManager] Could not confirm the completed Game Archive download",
+            error
+          );
+          return cached
+            ? this.buildArchiveStatus(download, cached.state, cached.error)
+            : null;
+        }
+      }
+    }
+
     this.archiveStatusCache.set(downloadId, {
       at: now,
       state: state.state,
@@ -914,10 +964,6 @@ export class DownloadManager {
     }
 
     if (isReady) {
-      if (download.status !== "complete") {
-        // Persist the terminal state in Game Archive without polling writes.
-        void syncGameArchiveDownloads();
-      }
       return {
         numPeers: 0,
         numSeeds: 0,
