@@ -172,6 +172,8 @@ export interface Download {
     jobId?: number;
     requestId?: number;
     state: string;
+    sha256?: string | null;
+    verifyTargetWasEmpty?: boolean;
   };
 }
 

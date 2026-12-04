@@ -5,11 +5,14 @@ import type {
   GameReleaseDownloadResult,
   GameShop,
 } from "@types";
+import fs from "node:fs";
+import path from "node:path";
 
 import { defaultDownloadsPath } from "@main/constants";
 import {
   db,
   downloadsSublevel,
+  gameReleaseSelectionsSublevel,
   gameReleasesSublevel,
   gamesSublevel,
   levelKeys,
@@ -35,10 +38,13 @@ export const startGameArchiveDownload = async (
     gamesSublevel.get(gameKey).catch(() => undefined),
     gameReleasesSublevel.get(gameKey).catch(() => undefined),
     downloadsSublevel.get(gameKey).catch(() => undefined),
-    db.get<string, { downloadsPath?: string | null } | null>(
-      levelKeys.userPreferences,
-      { valueEncoding: "json" }
-    ),
+    db.get<
+      string,
+      {
+        downloadsPath?: string | null;
+        deleteArchiveFilesAfterExtractionByDefault?: boolean;
+      } | null
+    >(levelKeys.userPreferences, { valueEncoding: "json" }),
   ]);
   const release: GameRelease | undefined = releases?.find(
     (item) => item.id === releaseId
@@ -57,6 +63,13 @@ export const startGameArchiveDownload = async (
       .replace(/\.+$/, "")
       .trim()
       .slice(0, 120) || `Game [${objectId.slice(0, 8)}]`;
+
+  // Integrity checks compare the release metadata with the landed files, so
+  // only a target that started empty can be attributed entirely to this job.
+  const verifyTargetWasEmpty = await fs.promises
+    .readdir(path.join(downloadPath, folderName))
+    .then((entries) => entries.length === 0)
+    .catch(() => true);
 
   if (
     existing &&
@@ -89,14 +102,17 @@ export const startGameArchiveDownload = async (
     queued: false,
     pinnedToHero: false,
     extracting: false,
-    automaticallyExtract: false,
-    automaticallyDeleteArchiveFiles: false,
+    automaticallyExtract: true,
+    automaticallyDeleteArchiveFiles:
+      preferences?.deleteArchiveFilesAfterExtractionByDefault ?? true,
     fileSize: release.sizeBytes,
     selectedFilesSize: release.sizeBytes,
     gameArchive: {
       gameId: release.gameId,
       releaseId: release.id,
       state: "queued",
+      sha256: release.sha256 ?? null,
+      verifyTargetWasEmpty,
     },
   };
 
@@ -104,6 +120,7 @@ export const startGameArchiveDownload = async (
 
   try {
     await DownloadOrchestrator.startPreparedDownload(download);
+    await gameReleaseSelectionsSublevel.put(gameKey, releaseId);
     return { ok: true };
   } catch (error) {
     logger.error("Failed to start Game Archive download", error);

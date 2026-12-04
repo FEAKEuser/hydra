@@ -29,6 +29,8 @@ export interface GameRelease {
   source: string;
   url: string;
   sizeBytes: number | null;
+  /** sha256 of the release archive when the archive knows one. */
+  sha256?: string | null;
   mods: string[];
   tags: string[];
   languages: string[];

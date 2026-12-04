@@ -2,6 +2,7 @@ import { ASSETS_PATH } from "@main/constants";
 import { getGameAssets } from "@main/events/catalogue/get-game-assets";
 import { getDirectorySize } from "@main/events/helpers/get-directory-size";
 import { findGameExecutableInFolder } from "@main/helpers/find-game-executable";
+import { findGameExecutableByTitle } from "@main/helpers/game-executable-title-match";
 import { findDownloadInstaller } from "@main/helpers/find-game-installer";
 import {
   getInstallerTargetDirectories,
@@ -49,6 +50,7 @@ import { publishExtractionCompleteNotification } from "./notifications";
 import { SystemPath } from "./system-path";
 import { WindowManager } from "./window-manager";
 import { runAutomaticCloudSaveSync } from "./cloud-save";
+import { setGameReleaseExecutable } from "./game-archive-sync";
 import { updateGameRecord } from "./game-record-updater";
 import {
   installPs4Pkg,
@@ -897,17 +899,8 @@ export class GameFilesManager {
       ]);
 
       if (!download || !game) return false;
-      if (game.executablePath) return true;
-
-      const executables = GameExecutables.getExecutablesForGame(this.objectId);
-
-      if (!executables || executables.length === 0) {
-        return false;
-      }
-
-      if (!download.folderName) {
-        return false;
-      }
+      if (game.executablePath && !download.gameArchive?.releaseId) return true;
+      if (!download.folderName) return false;
 
       const gameFolderPath = path.join(
         download.downloadPath,
@@ -918,12 +911,45 @@ export class GameFilesManager {
         return false;
       }
 
-      const foundExePath = await findGameExecutableInFolder(
-        gameFolderPath,
-        executables
-      );
+      const executables = GameExecutables.getExecutablesForGame(this.objectId);
+      let foundExePath: string | null = null;
+
+      if (executables && executables.length > 0) {
+        foundExePath = await findGameExecutableInFolder(
+          gameFolderPath,
+          executables
+        );
+      } else if (game.shop === "custom") {
+        foundExePath = await findGameExecutableByTitle(
+          gameFolderPath,
+          game.title
+        );
+      }
 
       if (!foundExePath) return false;
+
+      if (download.gameArchive?.releaseId) {
+        await setGameReleaseExecutable(
+          game.shop,
+          game.objectId,
+          download.gameArchive.releaseId,
+          foundExePath
+        )
+          .then(() => {
+            WindowManager.sendToAppWindows(
+              "on-game-release-executable-updated",
+              game.shop,
+              game.objectId,
+              download.gameArchive?.releaseId
+            );
+          })
+          .catch((error) => {
+            logger.warn(
+              `[GameFilesManager] Failed to bind release executable for ${this.objectId}`,
+              error
+            );
+          });
+      }
 
       return await this.bindExecutable(foundExePath);
     } catch (err) {

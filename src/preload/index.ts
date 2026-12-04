@@ -1562,6 +1562,22 @@ contextBridge.exposeInMainWorld("electron", {
     return () =>
       ipcRenderer.removeListener("on-game-executable-not-found", listener);
   },
+  onGameReleaseExecutableUpdated: (
+    cb: (shop: GameShop, objectId: string, releaseId: string) => void
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      shop: GameShop,
+      objectId: string,
+      releaseId: string
+    ) => cb(shop, objectId, releaseId);
+    ipcRenderer.on("on-game-release-executable-updated", listener);
+    return () =>
+      ipcRenderer.removeListener(
+        "on-game-release-executable-updated",
+        listener
+      );
+  },
   onArchiveDeletionPrompt: (cb: (archivePaths: string[]) => void) => {
     const listener = (
       _event: Electron.IpcRendererEvent,

@@ -1167,6 +1167,9 @@ declare global {
     onGameExecutableNotFound: (
       cb: (shop: GameShop, objectId: string) => void
     ) => () => Electron.IpcRenderer;
+    onGameReleaseExecutableUpdated: (
+      cb: (shop: GameShop, objectId: string, releaseId: string) => void
+    ) => () => Electron.IpcRenderer;
     onArchiveDeletionPrompt: (
       cb: (archivePaths: string[]) => void
     ) => () => Electron.IpcRenderer;
