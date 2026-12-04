@@ -32,6 +32,9 @@ Input:
 
 The input accepts both camelCase and the game_archive_api snake_case field names.
 It writes only the gameReleases and gameReleaseSelections sublevels.
+
+Quit Hydra completely before running this script: it opens the same LevelDB
+directory and cannot open it while Hydra holds the database lock.
 `;
 
 const parseArgs = (args) => {
@@ -123,7 +126,13 @@ async function main() {
 
   let gameCount = 0;
   let releaseCount = 0;
-  await db.open();
+  try {
+    await db.open();
+  } catch (error) {
+    throw new Error(
+      `Could not open the Hydra database at ${options.db}. Quit Hydra completely and try again.\n${error.message}`
+    );
+  }
   try {
     for (const game of games) {
       if (!game || typeof game !== "object") continue;

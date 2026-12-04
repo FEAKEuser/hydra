@@ -15,6 +15,11 @@ import {
   mapWithConcurrency,
   MAX_CONCURRENT_RESTORE_OPERATIONS,
 } from "./map-with-concurrency";
+import {
+  getLocalCloudSaveAuthorization,
+  isLocalCloudSaveEnabled,
+} from "./local-cloud-save";
+import { downloadWebDavBlobToTemp } from "./webdav-blob-transfer";
 
 export const downloadRemoteSnapshotToTemp = async (
   snapshotId: string,
@@ -63,19 +68,32 @@ export const downloadRemoteSnapshotToTemp = async (
   }
 
   const groups = [...filesByBlob.values()];
+  const useWebDavBlobs = isLocalCloudSaveEnabled();
+  const webDavAuthorization = useWebDavBlobs
+    ? getLocalCloudSaveAuthorization()
+    : null;
   let processedFiles = 0;
   const downloadedGroups = await mapWithConcurrency(
     groups,
     MAX_CONCURRENT_RESTORE_OPERATIONS,
     async (group) => {
       const [file] = group;
-      const tempPath = await NativeAddon.downloadRestoreBlobToTemp(
-        tempSnapshotId,
-        file.hash,
-        file.sizeBytes,
-        file.downloadUrl,
-        tempRoot
-      );
+      const tempPath = useWebDavBlobs
+        ? await downloadWebDavBlobToTemp(
+            tempSnapshotId,
+            file.hash,
+            file.sizeBytes,
+            file.downloadUrl,
+            tempRoot,
+            webDavAuthorization
+          )
+        : await NativeAddon.downloadRestoreBlobToTemp(
+            tempSnapshotId,
+            file.hash,
+            file.sizeBytes,
+            file.downloadUrl,
+            tempRoot
+          );
       return { key: JSON.stringify([file.hash, file.sizeBytes]), tempPath };
     },
     (_result, group) => {

@@ -14,6 +14,7 @@ import {
   cancelGameArchiveDownload,
   enqueueGameRelease,
   getGameArchiveDownloadState,
+  syncGameArchiveDownloads,
 } from "../game-archive-sync";
 import { epicManagedErrorCode } from "../epic/legendary-managed-runtime";
 import {
@@ -835,7 +836,10 @@ export class DownloadManager {
 
     let state: { state: string; error: string } | null;
     try {
-      state = await getGameArchiveDownloadState(download.gameArchive.jobId);
+      state = await getGameArchiveDownloadState(
+        download.gameArchive.requestId,
+        download.gameArchive.jobId
+      );
     } catch (error) {
       logger.warn("[DownloadManager] Game Archive status poll failed", error);
       return cached
@@ -882,17 +886,38 @@ export class DownloadManager {
     complete = false
   ): Promise<DownloadProgress | null> {
     const downloadId = levelKeys.game(download.shop, download.objectId);
-    if (complete || state === "ready") {
-      const updated: Download = {
-        ...download,
-        progress: 1,
-        bytesDownloaded: download.fileSize ?? 0,
-        status: "complete",
-        gameArchive: download.gameArchive
-          ? { ...download.gameArchive, state }
-          : undefined,
-      };
+    const isReady = complete || state === "ready";
+    const nextStatus = isReady ? "complete" : "active";
+    const nextGameArchive = download.gameArchive
+      ? { ...download.gameArchive, state }
+      : undefined;
+    const nextProgress = isReady ? 1 : download.progress;
+    const nextBytesDownloaded = isReady
+      ? (download.fileSize ?? download.bytesDownloaded)
+      : download.bytesDownloaded;
+    const updated: Download = {
+      ...download,
+      progress: nextProgress,
+      bytesDownloaded: nextBytesDownloaded,
+      status: nextStatus,
+      gameArchive: nextGameArchive,
+    };
+
+    // Archive states repeat on every poll; only persist real transitions.
+    if (
+      download.status !== nextStatus ||
+      download.progress !== nextProgress ||
+      download.bytesDownloaded !== nextBytesDownloaded ||
+      download.gameArchive?.state !== state
+    ) {
       await downloadsSublevel.put(downloadId, updated);
+    }
+
+    if (isReady) {
+      if (download.status !== "complete") {
+        // Persist the terminal state in Game Archive without polling writes.
+        void syncGameArchiveDownloads();
+      }
       return {
         numPeers: 0,
         numSeeds: 0,
@@ -906,29 +931,6 @@ export class DownloadManager {
       };
     }
 
-    const progressByState: Record<string, number> = {
-      queued: 0.01,
-      running: 0.1,
-      downloading: 0.5,
-      password: 0.3,
-      extracting: 0.9,
-    };
-    const progress = Math.max(
-      download.progress,
-      progressByState[state] ?? download.progress
-    );
-    const updated: Download = {
-      ...download,
-      progress,
-      bytesDownloaded: download.fileSize
-        ? Math.round(download.fileSize * progress)
-        : 0,
-      status: "active",
-      gameArchive: download.gameArchive
-        ? { ...download.gameArchive, state }
-        : undefined,
-    };
-    await downloadsSublevel.put(downloadId, updated);
     if (!this.usingGameArchiveDownloader) return null;
     if (error) logger.warn(`[DownloadManager] Game Archive: ${error}`);
     return {
@@ -938,7 +940,7 @@ export class DownloadManager {
       timeRemaining: -1,
       isDownloadingMetadata: false,
       isCheckingFiles: false,
-      progress,
+      progress: nextProgress,
       gameId: downloadId,
       download: updated,
     };
@@ -3763,14 +3765,53 @@ export class DownloadManager {
         if (!download.gameArchive) {
           throw new Error("Game Archive download metadata is missing");
         }
-        if (!download.gameArchive.jobId) {
-          const outputDir = download.folderName
-            ? path.join(download.downloadPath, download.folderName)
-            : download.downloadPath;
+        let archiveDownload = download;
+        if (download.gameArchive.jobId) {
+          try {
+            const liveState = await getGameArchiveDownloadState(
+              download.gameArchive.requestId,
+              download.gameArchive.jobId
+            );
+            if (
+              !liveState ||
+              liveState.state === "failed" ||
+              liveState.state === "cancelled"
+            ) {
+              logger.warn(
+                "Game Archive job is no longer alive; queueing a new one",
+                {
+                  jobId: download.gameArchive.jobId,
+                  state: liveState?.state ?? "missing",
+                }
+              );
+              archiveDownload = {
+                ...download,
+                gameArchive: {
+                  ...download.gameArchive,
+                  jobId: undefined,
+                  requestId: undefined,
+                },
+              };
+              await downloadsSublevel.put(downloadId, archiveDownload);
+            }
+          } catch (error) {
+            logger.warn(
+              "Could not verify the Game Archive job; keeping the existing one",
+              error
+            );
+          }
+        }
+        if (!archiveDownload.gameArchive?.jobId) {
+          const outputDir = archiveDownload.folderName
+            ? path.join(
+                archiveDownload.downloadPath,
+                archiveDownload.folderName
+              )
+            : archiveDownload.downloadPath;
           const result = await enqueueGameRelease(
-            download.shop,
-            download.objectId,
-            download.gameArchive.releaseId,
+            archiveDownload.shop,
+            archiveDownload.objectId,
+            archiveDownload.gameArchive?.releaseId ?? "",
             outputDir
           );
           if (!result.ok || !result.jobId) {
@@ -3791,14 +3832,14 @@ export class DownloadManager {
             return;
           }
           const archive = {
-            ...download.gameArchive,
-            gameId: result.gameId ?? download.gameArchive.gameId,
+            gameId: result.gameId ?? archiveDownload.gameArchive?.gameId ?? "",
+            releaseId: archiveDownload.gameArchive?.releaseId ?? "",
             jobId: result.jobId,
             requestId: result.requestId,
             state: "queued",
           };
           await downloadsSublevel.put(downloadId, {
-            ...download,
+            ...archiveDownload,
             gameArchive: archive,
           });
         }

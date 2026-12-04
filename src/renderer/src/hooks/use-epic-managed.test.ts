@@ -2408,6 +2408,12 @@ describe("Epic managed UI lifecycle", () => {
             getFinishedDownloadStep: () => null,
           },
           "../modals/disc-selection-modal": { DiscSelectionModal: () => null },
+          "../modals/custom-game-releases-modal": {
+            CustomGameReleasesModal: () => null,
+          },
+          "../release-download-error": {
+            getReleaseDownloadErrorKey: () => "release_download_failed",
+          },
           "../modals/epic-cloud-save-conflict-modal": {
             EpicCloudSaveConflictModal: ({
               game: conflictGame,

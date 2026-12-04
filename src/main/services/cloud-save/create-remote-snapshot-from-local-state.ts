@@ -30,6 +30,7 @@ import {
   uploadLocalGameSnapshot,
   type PrepareLocalSnapshotOptions,
 } from "./upload-local-game-snapshot";
+import { isLocalCloudSaveEnabled } from "./local-cloud-save";
 
 type ProgressCallback = (progress: CloudSaveUploadProgress) => void;
 
@@ -82,9 +83,15 @@ const validateCommitResponse = (value: unknown): CommitSnapshotResponse => {
   return value as CommitSnapshotResponse;
 };
 
-const commitPendingSnapshot = async (pendingSnapshotId: string) => {
+const commitPendingSnapshot = async (
+  pendingSnapshotId: string,
+  shop: GameShop,
+  objectId: string
+) => {
   let response: unknown;
-  const request: CommitSnapshotRequest = { pendingSnapshotId };
+  const request: CommitSnapshotRequest = isLocalCloudSaveEnabled()
+    ? { pendingSnapshotId, shop, objectId }
+    : { pendingSnapshotId };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       response = await HydraApi.post<unknown>(
@@ -152,7 +159,11 @@ export const createRemoteSnapshotFromLocalState = async (
       );
       if (!upload.pendingSnapshotId) return null;
       await resolvedOptions.assertEnvironmentCurrent?.();
-      committed = await commitPendingSnapshot(upload.pendingSnapshotId);
+      committed = await commitPendingSnapshot(
+        upload.pendingSnapshotId,
+        shop,
+        objectId
+      );
       break;
     } catch (error) {
       if (prepareAttempt === 0 && shouldReprepareCloudSaveSnapshot(error))

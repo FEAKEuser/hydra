@@ -58,6 +58,14 @@ export const startGameArchiveDownload = async (
       .trim()
       .slice(0, 120) || `Game [${objectId.slice(0, 8)}]`;
 
+  if (
+    existing &&
+    existing.downloader !== Downloader.GameArchive &&
+    (existing.status === "paused" || existing.status === "active")
+  ) {
+    return { ok: false, error: "download_conflict" };
+  }
+
   await DownloadManager.cancelDownload(gameKey).catch(() => undefined);
   await prepareGameEntry({
     gameKey,
