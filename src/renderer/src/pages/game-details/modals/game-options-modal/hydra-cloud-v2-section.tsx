@@ -35,6 +35,8 @@ export function HydraCloudV2SettingsSection({
     runCloudSaveOperation,
     setAutomaticSyncEnabled,
     requestConflictResolution,
+    canRestorePreviousVersion,
+    restorePreviousVersion,
   } = useCloudSaveV2();
 
   return (
@@ -68,6 +70,8 @@ export function HydraCloudV2SettingsSection({
         progress={progress}
         onSync={() => void runCloudSaveOperation()}
         onOpenFileBrowser={openFileBrowser}
+        canRestorePreviousVersion={canRestorePreviousVersion}
+        onRestorePreviousVersion={() => void restorePreviousVersion()}
         onSelectExecutable={onSelectExecutable}
         onAutomaticSyncChange={setAutomaticSyncEnabled}
         onResolveConflict={requestConflictResolution}

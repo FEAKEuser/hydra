@@ -13,6 +13,7 @@ import type {
   UserPreferences,
   RemoteServiceProbePayload,
   RemoteProbeResult,
+  RemoteSnapshotSummary,
   ScreenshotInputStatus,
   AppUpdaterEvent,
   StartGameDownloadPayload,
@@ -1393,6 +1394,12 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "syncGameArchiveReleases"
     ) as Promise<GameArchiveSyncResult>,
+  restorePreviousCloudSaveVersion: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "restorePreviousCloudSaveVersion",
+      shop,
+      objectId
+    ) as Promise<RemoteSnapshotSummary>,
   syncGameArchiveReleasesForGame: (shop: GameShop, objectId: string) =>
     ipcRenderer.invoke(
       "syncGameArchiveReleasesForGame",

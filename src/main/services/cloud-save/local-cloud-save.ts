@@ -426,6 +426,78 @@ const commitSnapshot = async (
   return response;
 };
 
+const restorePreviousSnapshot = async (
+  config: WebDavConfig,
+  data: unknown
+): Promise<RemoteSnapshotSummary> => {
+  const payload =
+    data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+  const shop = payload?.shop;
+  const objectId = payload?.objectId;
+  if (typeof shop !== "string" || typeof objectId !== "string") {
+    throw new Error("Invalid local Cloud Save restore request");
+  }
+
+  const state = await readJson<RemoteSnapshotSummary>(
+    config,
+    statePath(shop, objectId)
+  );
+  if (!state || state.version <= 1) {
+    throw new Error("Local Cloud Save has no previous version");
+  }
+
+  const index = (await readJson<RemoteSnapshotSummary[]>(
+    config,
+    indexPath(shop, objectId)
+  )) ?? [state];
+  const targetVersion = state.version - 1;
+  const target =
+    index.find(
+      (entry) => entry.id === state.id && entry.version === targetVersion
+    ) ?? null;
+  const manifest = await readJson<RestoreManifestResponse>(
+    config,
+    versionedSnapshotPath(state.id, targetVersion)
+  );
+  if (!target || !manifest || !Array.isArray(manifest.files)) {
+    throw new Error("Local Cloud Save previous snapshot not found");
+  }
+
+  const newVersion =
+    Math.max(state.version, ...index.map((entry) => entry.version)) + 1;
+  const totalSizeBytes = manifest.files.reduce(
+    (total, file) => total + file.sizeBytes,
+    0
+  );
+  const summary: RemoteSnapshotSummary = {
+    id: state.id,
+    version: newVersion,
+    createdAt: state.createdAt,
+    updatedAt: new Date().toISOString(),
+    fileCount: manifest.files.length,
+    totalSizeBytes,
+    aggregateHash: target.aggregateHash,
+  };
+  const nextManifest: RestoreManifestResponse = {
+    ...manifest,
+    snapshot: { ...manifest.snapshot, version: newVersion },
+  };
+
+  await ensureCollection(
+    config,
+    `${CLOUD_SAVE_ROOT}snapshots/${encodeURIComponent(state.id)}/`
+  );
+  await putJson(
+    config,
+    versionedSnapshotPath(state.id, newVersion),
+    nextManifest
+  );
+  await putJson(config, snapshotPath(state.id), nextManifest);
+  await putJson(config, indexPath(shop, objectId), [summary, ...index]);
+  await putJson(config, statePath(shop, objectId), summary);
+  return summary;
+};
+
 const listSnapshots = async (
   config: WebDavConfig,
   params: unknown
@@ -547,6 +619,8 @@ export const handleLocalCloudSaveRequest = async (
       return { value: await restoreManifest(config, request.params) };
     case "get:snapshot-download-urls":
       return { value: await downloadUrls(config, request.params) };
+    case "post:restore-previous-snapshot":
+      return { value: await restorePreviousSnapshot(config, request.data) };
     case "post:prepare-snapshot":
       return { value: await prepareSnapshot(config, request.data) };
     case "post:commit-snapshot":

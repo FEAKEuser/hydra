@@ -675,6 +675,8 @@
     "cloud_save_v2_path_approval_load_error_description": "Try opening the game again so Hydra can check the cloud save location.",
     "cloud_save_v2_path_approval_error_description": "Hydra could not use this folder. Choose another safe, writable folder and try again.",
     "cloud_save_v2_path_approval_manual_sync_error_description": "The saves could not be restored and synced. Check the selected destination and try again.",
+    "cloud_save_v2_restore_previous": "Restore previous version",
+    "cloud_save_v2_restore_previous_failed": "Could not restore the previous version.",
     "cloud_save_v2_active_snapshot": "Active snapshot",
     "cloud_save_v2_cloud_saves": "Cloud saves",
     "cloud_save_v2_not_created": "Not created",

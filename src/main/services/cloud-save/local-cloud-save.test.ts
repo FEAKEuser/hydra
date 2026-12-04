@@ -233,6 +233,23 @@ describe("Local WebDAV cloud save handler", () => {
       files.has(`/dav/hydra-cloud-saves/snapshots/${snapshotId}/v2.json`)
     );
 
+    const restored = (await call({
+      method: "post",
+      url: "/profile/cloud-saves/restore-previous-snapshot",
+      data: { shop: "steam", objectId: "game-2" },
+    })) as { version: number };
+    assert.equal(restored.version, 3);
+    const manifest = (await call({
+      method: "get",
+      url: "/profile/cloud-saves/snapshot-restore-manifest",
+      params: { snapshotId },
+    })) as {
+      snapshot: { version: number };
+      files: Array<{ hash: string }>;
+    };
+    assert.equal(manifest.snapshot.version, 3);
+    assert.equal(manifest.files[0].hash, "c".repeat(64));
+
     await call({
       method: "delete",
       url: "/profile/cloud-saves/snapshots?shop=steam&objectId=game-2",

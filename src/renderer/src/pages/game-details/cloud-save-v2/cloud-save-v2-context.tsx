@@ -90,6 +90,8 @@ interface CloudSaveV2ContextValue {
   ) => Promise<void>;
   setAutomaticSyncEnabled: (enabled: boolean) => Promise<void>;
   requestConflictResolution: (resolution: CloudSaveConflictResolution) => void;
+  canRestorePreviousVersion: boolean;
+  restorePreviousVersion: () => Promise<void>;
 }
 
 const cloudSaveV2Context = createContext<CloudSaveV2ContextValue | null>(null);
@@ -233,6 +235,8 @@ export function CloudSaveV2Provider({
     useState(false);
   const [isFileBrowserVisible, setIsFileBrowserVisible] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isRestoringPreviousVersion, setIsRestoringPreviousVersion] =
+    useState(false);
   const [progress, setProgress] = useState<CloudSaveSyncProgressPayload | null>(
     null
   );
@@ -268,6 +272,21 @@ export function CloudSaveV2Provider({
     enabled: canCheckCloudSaves && isFileBrowserVisible,
   });
   const gameKey = `${shop}:${objectId}`;
+  const canRestorePreviousVersion =
+    userDetails?.id === "local-webdav" &&
+    (overview?.activeRemoteSnapshot?.version ?? 0) > 1;
+  const restorePreviousVersion = useCallback(async () => {
+    setIsRestoringPreviousVersion(true);
+    try {
+      await window.electron.restorePreviousCloudSaveVersion(shop, objectId);
+      await refresh();
+    } catch (error) {
+      showErrorToast(t("cloud_save_v2_restore_previous_failed"));
+      throw error;
+    } finally {
+      setIsRestoringPreviousVersion(false);
+    }
+  }, [objectId, refresh, shop, showErrorToast, t]);
   const {
     status: retroArchExecutableStatus,
     retry: retryRetroArchExecutableStatus,
@@ -1120,6 +1139,9 @@ export function CloudSaveV2Provider({
       runCloudSaveOperation,
       setAutomaticSyncEnabled,
       requestConflictResolution: setPendingResolution,
+      canRestorePreviousVersion:
+        canRestorePreviousVersion && !isRestoringPreviousVersion,
+      restorePreviousVersion,
     }),
     [
       canUseCloudSaves,
@@ -1141,6 +1163,9 @@ export function CloudSaveV2Provider({
       isGameRunning,
       isRefreshing,
       isSyncing,
+      canRestorePreviousVersion,
+      isRestoringPreviousVersion,
+      restorePreviousVersion,
       openManager,
       openFileBrowser,
       overview,
@@ -1198,6 +1223,10 @@ export function CloudSaveV2Provider({
         onSelectExecutable={handleSelectExecutable}
         onAutomaticSyncChange={setAutomaticSyncEnabled}
         onResolveConflict={setPendingResolution}
+        canRestorePreviousVersion={
+          canRestorePreviousVersion && !isRestoringPreviousVersion
+        }
+        onRestorePreviousVersion={() => void restorePreviousVersion()}
         onClose={() => {
           setIsFileBrowserVisible(false);
           setIsModalVisible(false);
