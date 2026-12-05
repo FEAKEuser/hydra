@@ -15,11 +15,8 @@
 
 ## Internationalization (i18n)
 
-- All user-facing strings must be translated using i18next
-- Use the `useTranslation` hook in React components: `const { t } = useTranslation("namespace");`
-- Add new translation keys to `src/locales/en/translation.json`
-- Never hardcode English strings in the UI code
-- Placeholder text in form fields must also be translated
+- All user-facing strings go through i18next (`useTranslation`); never hardcode UI strings, placeholders included.
+- New keys go into `src/locales/en/translation.json` **and** `src/locales/zh/translation.json` in the same change. zh sync for fork-owned keys is checked by `scripts/check-i18n-zh-sync.mjs`.
 
 ## Code Style
 
