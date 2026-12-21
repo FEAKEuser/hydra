@@ -6,8 +6,10 @@
     "src/shared/**/*",
     "src/types/**/*"
   ],
+  "exclude": [],
   "compilerOptions": {
     "allowImportingTsExtensions": true,
+    "composite": false,
     "noEmit": true,
     "types": ["node", "electron-vite/node"]
   },
