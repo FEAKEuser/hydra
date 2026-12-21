@@ -287,6 +287,8 @@
     "cloud_save_v2_syncing": "正在同步",
     "cloud_save_v2_resolve_before_launch": "请先解决冲突，再启动游戏。",
     "cloud_save_v2_close_game_before_manual_sync": "请关闭游戏后再手动同步或解决冲突。",
+    "cloud_save_v2_restore_previous": "恢复上一版本",
+    "cloud_save_v2_restore_previous_failed": "无法恢复上一版本。",
     "backups": "备份",
     "install_backup": "安装",
     "delete_backup": "删除",
