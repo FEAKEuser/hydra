@@ -33,7 +33,8 @@ function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     if (argv[i].startsWith("--")) {
-      args[argv[i].slice(2)] = argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[++i] : true;
+      args[argv[i].slice(2)] =
+        argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[++i] : true;
     }
   }
   return args;
@@ -42,7 +43,8 @@ function parseArgs(argv) {
 function flatten(obj, prefix = "", out = {}) {
   for (const [k, v] of Object.entries(obj)) {
     const key = prefix ? `${prefix}.${k}` : k;
-    if (v !== null && typeof v === "object" && !Array.isArray(v)) flatten(v, key, out);
+    if (v !== null && typeof v === "object" && !Array.isArray(v))
+      flatten(v, key, out);
     else out[key] = v;
   }
   return out;
@@ -52,12 +54,15 @@ const args = parseArgs(process.argv.slice(2));
 const root = args.root ?? process.cwd();
 const enPath = args.en ?? path.join(root, "src/locales/en/translation.json");
 const zhPath = args.zh ?? path.join(root, "src/locales/zh/translation.json");
-const baselinePath = args["upstream-keys"] ?? path.join(scriptDir, "upstream-v4.4.2-en-keys.json");
+const baselinePath =
+  args["upstream-keys"] ?? path.join(scriptDir, "upstream-v4.4.2-en-keys.json");
 
 if (args["regen-baseline"]) {
-  const upstreamEn = flatten(JSON.parse(readFileSync(args["regen-baseline"], "utf8")));
+  const upstreamEn = flatten(
+    JSON.parse(readFileSync(args["regen-baseline"], "utf8"))
+  );
   const keys = Object.keys(upstreamEn).sort();
-  writeFileSync(baselinePath, JSON.stringify(keys, null, 1) + "\n");
+  writeFileSync(baselinePath, JSON.stringify(keys, null, 2) + "\n");
   console.log(`baseline regenerated: ${keys.length} keys -> ${baselinePath}`);
   process.exit(0);
 }
@@ -66,17 +71,32 @@ const en = flatten(JSON.parse(readFileSync(enPath, "utf8")));
 const zh = flatten(JSON.parse(readFileSync(zhPath, "utf8")));
 const upstreamKeys = new Set(JSON.parse(readFileSync(baselinePath, "utf8")));
 
-const forkOwned = Object.keys(en).filter((k) => !upstreamKeys.has(k)).sort();
-const missing = forkOwned.filter((k) => !(k in zh) || zh[k] === "");
-const zhCoverage = ((Object.keys(zh).length / Object.keys(en).length) * 100).toFixed(1);
+const forkOwned = Object.keys(en)
+  .filter((k) => !upstreamKeys.has(k))
+  .sort();
+const missing = forkOwned.filter(
+  (k) =>
+    !Object.hasOwn(zh, k) || typeof zh[k] !== "string" || zh[k].trim() === ""
+);
+const zhCoverage = (
+  (Object.keys(zh).length / Object.keys(en).length) *
+  100
+).toFixed(1);
 
-console.log(`en keys: ${Object.keys(en).length} | upstream baseline: ${upstreamKeys.size} | fork-owned: ${forkOwned.length}`);
-console.log(`zh keys: ${Object.keys(zh).length} (overall coverage ${zhCoverage}%, info only)`);
+console.log(
+  `en keys: ${Object.keys(en).length} | upstream baseline: ${upstreamKeys.size} | fork-owned: ${forkOwned.length}`
+);
+console.log(
+  `zh keys: ${Object.keys(zh).length} (overall coverage ${zhCoverage}%, info only)`
+);
 console.log(`fork-owned keys missing in zh: ${missing.length}`);
-for (const k of missing) console.log(`  MISSING ${k} = ${JSON.stringify(en[k])}`);
+for (const k of missing)
+  console.log(`  MISSING ${k} = ${JSON.stringify(en[k])}`);
 
 if (missing.length > 0) {
-  console.log("FAIL: fork-owned keys must be added to src/locales/zh/translation.json in the same change.");
+  console.log(
+    "FAIL: fork-owned keys must be added to src/locales/zh/translation.json in the same change."
+  );
   process.exit(1);
 }
 console.log("OK: all fork-owned keys are present in zh.");
